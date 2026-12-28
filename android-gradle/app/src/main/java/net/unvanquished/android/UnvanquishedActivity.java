@@ -62,13 +62,39 @@ public class UnvanquishedActivity extends SDLActivity {
     public static native void nativeOnDownloadSize(long totalBytes);
     public static native void nativeOnDownloadFinished(boolean ok);
 
-    private static String normalizeHttpUrl(String raw) {
-        if (raw == null) return "";
+    private static final long MAX_DOWNLOAD_BYTES = 512L * 1024L * 1024L; // 512 MB safety cap
+
+    private static URL parseSafeHttpUrl(String raw) throws Exception {
+        if (raw == null) throw new IllegalArgumentException("Empty URL");
         String trimmed = raw.trim();
-        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-            return trimmed;
+        if (trimmed.isEmpty()) throw new IllegalArgumentException("Empty URL");
+        // Reject explicit non-http(s) schemes (file:, ftp:, jar:, etc.)
+        int schemeIdx = trimmed.indexOf("://");
+        if (schemeIdx > 0) {
+            String scheme = trimmed.substring(0, schemeIdx).toLowerCase(Locale.US);
+            if (!"http".equals(scheme) && !"https".equals(scheme)) {
+                throw new SecurityException("Blocked unsupported URL scheme: " + scheme);
+            }
+        } else if (trimmed.contains(":")) {
+            // Could be host:port/path (valid) vs file:/etc/passwd (block non-numeric after ':')
+            int colon = trimmed.indexOf(':');
+            int slash = trimmed.indexOf('/');
+            if (slash < 0 || colon < slash) {
+                String after = trimmed.substring(colon + 1, slash > 0 ? slash : trimmed.length());
+                if (!after.matches("\\d{1,5}")) {
+                    throw new SecurityException("Blocked non-HTTP URL: " + trimmed);
+                }
+            }
+            trimmed = "http://" + trimmed;
+        } else {
+            trimmed = "http://" + trimmed;
         }
-        return "http://" + trimmed;
+        URL parsed = new URL(trimmed);
+        String proto = parsed.getProtocol().toLowerCase(Locale.US);
+        if (!"http".equals(proto) && !"https".equals(proto)) {
+            throw new SecurityException("Blocked protocol: " + proto);
+        }
+        return parsed;
     }
 
     public static void cancelHttpDownload() {
@@ -88,17 +114,22 @@ public class UnvanquishedActivity extends SDLActivity {
         cancelHttpDownload();
         sDownloadCancel.set(false);
         final long reqId = sDownloadSeq.incrementAndGet();
-        final String pakserverUrl = normalizeHttpUrl(pakserverUrlRaw);
-        final String fileUrl = normalizeHttpUrl(fileUrlRaw);
 
         Thread t = new Thread(() -> {
             boolean ok = false;
-            File outFile = new File(destPath);
+            File outFile = (destPath != null) ? new File(destPath) : null;
             HttpURLConnection conn = null;
             try {
+                if (outFile == null || destPath.contains("..")) {
+                    Log.w(TAG, "Rejected unsafe download path: " + destPath);
+                    return;
+                }
+                final URL pakserverUrl = parseSafeHttpUrl(pakserverUrlRaw);
+                final URL fileUrl = parseSafeHttpUrl(fileUrlRaw);
+
                 // Step 1: Verify PAKSERVER permission file (matching desktop Daemon libcurl behavior:
                 // HTTP 200 with either empty 0-byte file OR "ALLOW_UNRESTRICTED_DOWNLOAD" prefix).
-                conn = (HttpURLConnection) new URL(pakserverUrl).openConnection();
+                conn = (HttpURLConnection) pakserverUrl.openConnection();
                 conn.setInstanceFollowRedirects(true);
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(15000);
@@ -131,12 +162,12 @@ public class UnvanquishedActivity extends SDLActivity {
                 }
                 if (sDownloadCancel.get() || sDownloadSeq.get() != reqId) return;
 
-                // Step 2: Download actual .dpk package with streaming progress
+                // Step 2: Download actual .dpk package with streaming progress & 512 MB safety cap
                 File parent = outFile.getParentFile();
                 if (parent != null && !parent.exists()) {
                     parent.mkdirs();
                 }
-                conn = (HttpURLConnection) new URL(fileUrl).openConnection();
+                conn = (HttpURLConnection) fileUrl.openConnection();
                 conn.setInstanceFollowRedirects(true);
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(30000);
@@ -150,6 +181,10 @@ public class UnvanquishedActivity extends SDLActivity {
                     return;
                 }
                 long contentLen = conn.getContentLengthLong();
+                if (contentLen > MAX_DOWNLOAD_BYTES) {
+                    Log.w(TAG, "Rejected oversized server download: " + contentLen + " bytes");
+                    return;
+                }
                 if (contentLen > 0 && sDownloadSeq.get() == reqId) {
                     nativeOnDownloadSize(contentLen);
                 }
@@ -159,8 +194,12 @@ public class UnvanquishedActivity extends SDLActivity {
                      FileOutputStream fos = new FileOutputStream(outFile)) {
                     int n;
                     while (!sDownloadCancel.get() && sDownloadSeq.get() == reqId && (n = in.read(buf)) != -1) {
-                        fos.write(buf, 0, n);
                         totalWritten += n;
+                        if (totalWritten > MAX_DOWNLOAD_BYTES) {
+                            Log.w(TAG, "Aborted download exceeding 512 MB cap");
+                            return;
+                        }
+                        fos.write(buf, 0, n);
                         nativeOnDownloadProgress(totalWritten);
                     }
                     fos.flush();
@@ -170,12 +209,12 @@ public class UnvanquishedActivity extends SDLActivity {
                     Log.i(TAG, "Downloaded " + totalWritten + " bytes -> " + destPath);
                 }
             } catch (Exception e) {
-                Log.w(TAG, "HTTP download error for " + fileUrl + ": " + e.getMessage());
+                Log.w(TAG, "HTTP download error for " + fileUrlRaw + ": " + e.getMessage());
             } finally {
                 if (conn != null) {
                     conn.disconnect();
                 }
-                if (!ok && outFile.exists()) {
+                if (!ok && outFile != null && outFile.exists()) {
                     outFile.delete();
                 }
                 if (sDownloadSeq.get() == reqId) {
@@ -247,6 +286,9 @@ public class UnvanquishedActivity extends SDLActivity {
             "-set", "cg_shadows", "0",
             "-set", "cg_drawGun", "2",
             "-set", "cg_drawFPS", "1",
+            "-set", "cg_drawCrosshairFriendFoe", "2",
+            "-set", "cg_drawCrosshairHit", "1",
+            "-set", "cg_crosshairSize", "1.25",
             "-set", "r_swapInterval", "0",
             "-set", "audio.muteWhenMinimized", "1",
             "-set", "audio.muteWhenUnfocused", "1",

@@ -414,6 +414,22 @@ index 9a979b4..e08e72c 100644
  	ssize_t ret = getrandom(dest, size, GRND_NONBLOCK);
  	if (ret == -1)
  	{
+diff --git a/src/engine/client/ClientApplication.cpp b/src/engine/client/ClientApplication.cpp
+index c1e6d38..5567734 100644
+--- a/src/engine/client/ClientApplication.cpp
++++ b/src/engine/client/ClientApplication.cpp
+@@ -108,7 +108,11 @@ class ClientApplication : public Application {
+         void Shutdown(bool error, Str::StringRef message) override {
+             #if defined(_WIN32) || defined(BUILD_GRAPHICAL_CLIENT)
+                 if (error && client_errorPopup.Get()) {
++#ifdef __ANDROID__
++                    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Hivebreak", message.c_str(), window);
++#else
+                     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, PRODUCT_NAME, message.c_str(), window);
++#endif
+                 }
+             #endif
+ 
 diff --git a/src/engine/client/cl_cgame.cpp b/src/engine/client/cl_cgame.cpp
 index 9e4d12d..500ae31 100644
 --- a/src/engine/client/cl_cgame.cpp

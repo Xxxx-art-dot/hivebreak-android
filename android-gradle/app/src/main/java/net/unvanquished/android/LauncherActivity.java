@@ -2,11 +2,15 @@ package net.unvanquished.android;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
@@ -18,6 +22,7 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -44,12 +49,16 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Hivebreak launcher & first-launch asset installer.
  * - Downloads and MD5-verifies official Unvanquished 0.56.2 .dpk assets on first launch.
- * - Provides quick Play launch, optional non-intrusive "Support Developer (Watch Ad)" button,
+ * - Provides quick Play launch, optional "Support Developer (Watch Ad)", "Contact Developer",
  *   EU/EEA Privacy Settings consent helper, and GPLv3 / CC BY-SA 2.5 Credits & License dialog.
  */
 public class LauncherActivity extends Activity {
     private static final String TAG = "HivebreakLauncher";
     private static final String VERSION = "0.56.2";
+    private static final String DEVELOPER_EMAIL = "Adjouda149@gmail.com";
+    private static final String GITHUB_ISSUES_URL = "https://github.com/Xxxx-art-dot/hivebreak-android/issues";
+    private static final String PRIVACY_POLICY_URL = "https://xxxx-art-dot.github.io/hivebreak-android/privacy-policy.html";
+
     private static final String PRIVACY_PREFS = "hivebreak_privacy";
     private static final String KEY_CONSENT_ANSWERED = "gdpr_consent_answered";
     private static final String KEY_PERSONALIZED_ADS = "gdpr_personalized_ads";
@@ -190,8 +199,8 @@ public class LauncherActivity extends Activity {
         btn.setTextSize(textSizeSp);
         btn.setAllCaps(false);
         btn.setTypeface(Typeface.DEFAULT_BOLD);
-        int padH = dp(18);
-        int padV = dp(10);
+        int padH = dp(16);
+        int padV = dp(9);
         btn.setPadding(padH, padV, padH, padV);
 
         GradientDrawable gd = new GradientDrawable();
@@ -203,29 +212,33 @@ public class LauncherActivity extends Activity {
     }
 
     private void buildUi(boolean assetsInstalled) {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(Color.parseColor("#0A1019"));
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
         root.setBackgroundColor(Color.parseColor("#0A1019"));
-        int pad = dp(24);
+        int pad = dp(20);
         root.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
         title.setText("HIVEBREAK");
         title.setTextColor(Color.parseColor("#00E5FF"));
-        title.setTextSize(34f);
+        title.setTextSize(32f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setGravity(Gravity.CENTER);
         root.addView(title);
 
         TextView sub = new TextView(this);
         sub.setText(assetsInstalled
-            ? "Sci-Fi FPS / RTS • Powered by Unvanquished v" + VERSION
+            ? "Sci-Fi FPS / RTS • v" + BuildConfig.VERSION_NAME + " (Unvanquished " + VERSION + ")"
             : "First-Time Game Data Setup (Unvanquished v" + VERSION + " • ~500 MB)");
         sub.setTextColor(Color.parseColor("#90A4AE"));
         sub.setTextSize(13f);
         sub.setGravity(Gravity.CENTER);
-        sub.setPadding(0, dp(4), 0, dp(18));
+        sub.setPadding(0, dp(4), 0, dp(14));
         root.addView(sub);
 
         statusText = new TextView(this);
@@ -243,7 +256,7 @@ public class LauncherActivity extends Activity {
         progressBar.setVisibility(assetsInstalled ? View.GONE : View.VISIBLE);
         LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
             dp(420), LinearLayout.LayoutParams.WRAP_CONTENT);
-        pbLp.topMargin = dp(12);
+        pbLp.topMargin = dp(10);
         pbLp.bottomMargin = dp(8);
         root.addView(progressBar, pbLp);
 
@@ -261,7 +274,7 @@ public class LauncherActivity extends Activity {
         primaryRow.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams primLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        primLp.topMargin = dp(18);
+        primLp.topMargin = dp(16);
 
         playBtn = createStyledButton(
             "PLAY HIVEBREAK",
@@ -288,14 +301,13 @@ public class LauncherActivity extends Activity {
 
         root.addView(primaryRow, primLp);
 
-        // Secondary subtle row placed cleanly below Play:
-        // Optional rewarded ad support, Privacy Settings (GDPR), and Credits & License
-        LinearLayout secondaryRow = new LinearLayout(this);
-        secondaryRow.setOrientation(LinearLayout.HORIZONTAL);
-        secondaryRow.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams secLp = new LinearLayout.LayoutParams(
+        // Secondary Row 1: Support Developer (Watch Ad) + Contact Developer
+        LinearLayout row1 = new LinearLayout(this);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        row1.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams r1Lp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        secLp.topMargin = dp(16);
+        r1Lp.topMargin = dp(14);
 
         Button supportBtn = createStyledButton(
             "Support Developer (Watch Ad)",
@@ -323,36 +335,117 @@ public class LauncherActivity extends Activity {
                 ).show();
             }
         }));
-        secondaryRow.addView(supportBtn);
+        row1.addView(supportBtn);
+
+        Button contactBtn = createStyledButton(
+            "Contact Developer",
+            Color.parseColor("#132234"),
+            Color.parseColor("#00ACC1"),
+            Color.parseColor("#E0F7FA"),
+            12.5f
+        );
+        contactBtn.setOnClickListener(v -> showContactDialog());
+        LinearLayout.LayoutParams ctLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        ctLp.leftMargin = dp(10);
+        row1.addView(contactBtn, ctLp);
+        root.addView(row1, r1Lp);
+
+        // Secondary Row 2: Privacy Settings + Credits & License
+        LinearLayout row2 = new LinearLayout(this);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+        row2.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams r2Lp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        r2Lp.topMargin = dp(10);
 
         Button privacyBtn = createStyledButton(
             "Privacy Settings",
             Color.parseColor("#132234"),
             Color.parseColor("#2B4968"),
             Color.parseColor("#B0BEC5"),
-            12.5f
+            12f
         );
         privacyBtn.setOnClickListener(v -> showPrivacyDialog(true));
-        LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        pLp.leftMargin = dp(10);
-        secondaryRow.addView(privacyBtn, pLp);
+        row2.addView(privacyBtn);
 
         Button creditsBtn = createStyledButton(
             "Credits & License",
             Color.parseColor("#132234"),
             Color.parseColor("#2B4968"),
             Color.parseColor("#B0BEC5"),
-            12.5f
+            12f
         );
         creditsBtn.setOnClickListener(v -> showCreditsDialog());
         LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         cLp.leftMargin = dp(10);
-        secondaryRow.addView(creditsBtn, cLp);
+        row2.addView(creditsBtn, cLp);
+        root.addView(row2, r2Lp);
 
-        root.addView(secondaryRow, secLp);
-        setContentView(root);
+        scroll.addView(root);
+        setContentView(scroll);
+    }
+
+    private void showContactDialog() {
+        new AlertDialog.Builder(this)
+            .setTitle("Contact Developer")
+            .setMessage(
+                "Need help, found a bug, or have feedback about Hivebreak?\n\n" +
+                "Email: " + DEVELOPER_EMAIL + "\n" +
+                "GitHub: https://github.com/Xxxx-art-dot/hivebreak-android\n\n" +
+                "Note: Modded PC servers that ship custom x86_64 binaries are not supported on ARM64 — " +
+                "please use official or vanilla 0.56.2 servers for online play."
+            )
+            .setPositiveButton("Send Email", (d, w) -> openDeveloperEmail())
+            .setNeutralButton("Report on GitHub", (d, w) -> openBrowserUrl(GITHUB_ISSUES_URL))
+            .setNegativeButton("Privacy Policy", (d, w) -> openBrowserUrl(PRIVACY_POLICY_URL))
+            .show();
+    }
+
+    private void openDeveloperEmail() {
+        String subject = "Hivebreak v" + BuildConfig.VERSION_NAME + " Support";
+        String body = "\n\n---\nApp: Hivebreak " + BuildConfig.VERSION_NAME
+            + " (" + BuildConfig.VERSION_CODE + ")\n"
+            + "Device: " + Build.MANUFACTURER + " " + Build.MODEL + "\n"
+            + "Android: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\n";
+        try {
+            Uri uri = Uri.parse(
+                "mailto:" + DEVELOPER_EMAIL
+                    + "?subject=" + Uri.encode(subject)
+                    + "&body=" + Uri.encode(body)
+            );
+            Intent emailIntent = new Intent(Intent.ACTION_SENDTO, uri);
+            startActivity(Intent.createChooser(emailIntent, "Contact Hivebreak Developer"));
+        } catch (Exception e) {
+            copyEmailFallback();
+        }
+    }
+
+    private void copyEmailFallback() {
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText("Developer Email", DEVELOPER_EMAIL));
+                Toast.makeText(
+                    this,
+                    "No email app found — copied " + DEVELOPER_EMAIL + " to clipboard",
+                    Toast.LENGTH_LONG
+                ).show();
+                return;
+            }
+        } catch (Exception ignored) {
+        }
+        Toast.makeText(this, "Email: " + DEVELOPER_EMAIL, Toast.LENGTH_LONG).show();
+    }
+
+    private void openBrowserUrl(String url) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            startActivity(intent);
+        } catch (Exception e) {
+            Toast.makeText(this, "Could not open browser: " + url, Toast.LENGTH_LONG).show();
+        }
     }
 
     private void showPrivacyDialog(boolean cancelable) {
@@ -394,7 +487,7 @@ public class LauncherActivity extends Activity {
                 "Upstream Source: https://github.com/Unvanquished/Unvanquished\n" +
                 "Android Port Source: https://github.com/Xxxx-art-dot/hivebreak-android\n" +
                 "Game Assets: Unvanquished Development Team (CC BY-SA 2.5)\n" +
-                "Contact: Adjouda149@gmail.com\n\n" +
+                "Contact: " + DEVELOPER_EMAIL + "\n\n" +
                 "Libraries: SDL3 (zlib), OpenAL Soft (LGPL), Nettle/GMP, libwebp, libpng, libjpeg-turbo, Opus, Vorbis.\n\n" +
                 "Game data (.dpk) is downloaded unaltered from official Unvanquished CDN mirrors."
             )

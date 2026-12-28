@@ -53,8 +53,24 @@ public final class AdBridge {
 
     private static volatile boolean sHasShownInterstitial = false;
     private static volatile long sLastInterstitialShownMs = 0L;
+    private static volatile boolean sRewardedFailedLast = false;
 
     private AdBridge() {
+    }
+
+    /**
+     * Returns true when a rewarded video load request is actively in flight.
+     * Used by UI callers to differentiate "still loading" from "no ad available".
+     */
+    public static boolean isRewardedLoading() {
+        return sRewardedLoading.get();
+    }
+
+    /**
+     * Returns true if the last rewarded video load attempt failed (e.g., no fill).
+     */
+    public static boolean didRewardedFailLast() {
+        return sRewardedFailedLast;
     }
 
     private static native void nativeRegisterBridge();
@@ -418,18 +434,21 @@ public final class AdBridge {
             ad.loadAd(StartAppAd.AdMode.REWARDED_VIDEO, new AdEventListener() {
                 @Override
                 public void onReceiveAd(Ad ignored) {
+                    sRewardedFailedLast = false;
                     sRewardedLoading.set(false);
                     Log.d(TAG, "Start.io REWARDED_VIDEO ready");
                 }
 
                 @Override
                 public void onFailedToReceiveAd(Ad failedAd) {
+                    sRewardedFailedLast = true;
                     sRewardedLoading.set(false);
                     String err = (failedAd != null) ? failedAd.getErrorMessage() : "unknown";
                     Log.w(TAG, "Start.io REWARDED_VIDEO preload failed: " + err);
                 }
             });
         } catch (Throwable t) {
+            sRewardedFailedLast = true;
             sRewardedLoading.set(false);
             Log.w(TAG, "preloadRewardedOnUi exception: " + t.getMessage());
         }

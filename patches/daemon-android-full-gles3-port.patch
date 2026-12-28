@@ -3129,7 +3129,7 @@ index 19d21f4..738fa59 100644
  
  class SetWindowOriginCmd : public Cmd::StaticCmd
 diff --git a/src/engine/sys/sdl_input.cpp b/src/engine/sys/sdl_input.cpp
-index fb9a0c8..25ea5d8 100644
+index fb9a0c8..4be45be 100644
 --- a/src/engine/sys/sdl_input.cpp
 +++ b/src/engine/sys/sdl_input.cpp
 @@ -35,6 +35,11 @@ Maryland 20850 USA.
@@ -3246,8 +3246,8 @@ index fb9a0c8..25ea5d8 100644
 +		{ 0.77f, 0.39f, 0.060f, Keyboard::Key::FromScancode(SDL_SCANCODE_LCTRL), Keyboard::Key::FromScancode(SDL_SCANCODE_LCTRL), false, false, false, 0, false, 0.0f, 0.0f },
 +		// 8: WPN (Next weapon / cycle weapons)
 +		{ 0.63f, 0.83f, 0.056f, Keyboard::Key(K_MWHEELDOWN), Keyboard::Key(K_MWHEELDOWN), false, false, false, 0, false, 0.0f, 0.0f },
-+		// 9: BUY (Armory Buy / Alien Evolve menu)
-+		{ 0.23f, 0.11f, 0.055f, Keyboard::Key::FromCharacter('b'), Keyboard::Key::FromScancode(SDL_SCANCODE_B), true, false, false, 0, false, 0.0f, 0.0f },
++		// 9: BUY (Armory Buy / Alien Evolve menu — default Unvanquished key is 'q')
++		{ 0.23f, 0.11f, 0.055f, Keyboard::Key::FromCharacter('q'), Keyboard::Key::FromScancode(SDL_SCANCODE_Q), true, false, false, 0, false, 0.0f, 0.0f },
 +	};
 +
 +	void SetAutoSprint( bool enable ) {

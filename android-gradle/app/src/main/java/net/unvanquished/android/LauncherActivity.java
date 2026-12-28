@@ -328,9 +328,12 @@ public class LauncherActivity extends Activity {
 
             @Override
             public void onNotReady() {
+                String msg = AdBridge.didRewardedFailLast()
+                    ? "No ad available right now — please try again later."
+                    : "Ad is still loading — please try again in a moment.";
                 Toast.makeText(
                     LauncherActivity.this,
-                    "Ad is still loading — please try again in a moment.",
+                    msg,
                     Toast.LENGTH_SHORT
                 ).show();
             }

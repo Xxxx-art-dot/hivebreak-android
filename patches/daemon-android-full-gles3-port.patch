@@ -3129,7 +3129,7 @@ index 19d21f4..738fa59 100644
  
  class SetWindowOriginCmd : public Cmd::StaticCmd
 diff --git a/src/engine/sys/sdl_input.cpp b/src/engine/sys/sdl_input.cpp
-index fb9a0c8..4be45be 100644
+index fb9a0c8..aef8b9a 100644
 --- a/src/engine/sys/sdl_input.cpp
 +++ b/src/engine/sys/sdl_input.cpp
 @@ -35,6 +35,11 @@ Maryland 20850 USA.
@@ -3184,7 +3184,7 @@ index fb9a0c8..4be45be 100644
  	}
  #ifdef __APPLE__
  	// This prevents the system cursor from disappearing in the loading screen
-@@ -1057,6 +1088,174 @@ static std::unordered_map<int, Keyboard::Key> downKeys;
+@@ -1057,6 +1088,180 @@ static std::unordered_map<int, Keyboard::Key> downKeys;
  IN_ProcessEvents
  ===============
  */
@@ -3213,7 +3213,7 @@ index fb9a0c8..4be45be 100644
 +	SDL_FingerID uiFinger = 0;
 +	bool uiActive = false;
 +
-+	int mouse1HoldCount = 0;
++	bool mouse1Sent = false;
 +
 +	struct VirtualButton {
 +		float cx, cy, radius;
@@ -3267,14 +3267,20 @@ index fb9a0c8..4be45be 100644
 +
 +	void SendButton( VirtualButton& b, bool pressed ) {
 +		if ( b.isMouse1 ) {
-+			if ( pressed ) {
-+				if ( ++mouse1HoldCount == 1 ) {
-+					QueueKeyEvent( K_MOUSE1, true );
++			// Derive MOUSE1 state from the real 'down' flags (set before this call) so it can never desync.
++			bool anyDown = false;
++			for ( int i = 0; i < kNumButtons; ++i ) {
++				if ( buttons[i].isMouse1 && buttons[i].down ) {
++					anyDown = true;
 +				}
-+			} else {
-+				if ( mouse1HoldCount > 0 && --mouse1HoldCount == 0 ) {
-+					QueueKeyEvent( K_MOUSE1, false );
-+				}
++			}
++			if ( anyDown != mouse1Sent ) {
++				mouse1Sent = anyDown;
++				QueueKeyEvent( K_MOUSE1, anyDown );
++			} else if ( pressed && anyDown ) {
++				// Stale/duplicate state: force a clean release + press so the game always sees +attack.
++				QueueKeyEvent( K_MOUSE1, false );
++				QueueKeyEvent( K_MOUSE1, true );
 +			}
 +			return;
 +		}
@@ -3359,7 +3365,7 @@ index fb9a0c8..4be45be 100644
  static void IN_ProcessEvents( bool dropInput )
  {
  	using Keyboard::Key;
-@@ -1069,11 +1268,217 @@ static void IN_ProcessEvents( bool dropInput )
+@@ -1069,11 +1274,223 @@ static void IN_ProcessEvents( bool dropInput )
  	//       pressing the key to open it.
  	bool lastEventWasConsoleKeyDown = false;
  
@@ -3410,8 +3416,14 @@ index fb9a0c8..4be45be 100644
 +						bool hitBtn = false;
 +						for ( int i = 1; i < AndroidTouchState::kNumButtons; ++i )
 +						{
-+							if ( !androidTouch.buttons[i].down && AndroidTouchHitButton( androidTouch.buttons[i], nx, ny, aspect ) )
++							if ( AndroidTouchHitButton( androidTouch.buttons[i], nx, ny, aspect ) )
 +							{
++								// If the button is already 'down' with another finger, that finger-up was lost: take over.
++								if ( androidTouch.buttons[i].down )
++								{
++									androidTouch.buttons[i].down = false;
++									androidTouch.SendButton( androidTouch.buttons[i], false );
++								}
 +								androidTouch.buttons[i].down = true;
 +								androidTouch.buttons[i].finger = fid;
 +								androidTouch.buttons[i].aimAccumX = 0.0f;
@@ -3577,7 +3589,7 @@ index fb9a0c8..4be45be 100644
  			case SDL_EVENT_KEY_DOWN:
  				if ( !dropInput )
  				{
-@@ -1198,10 +1603,20 @@ static void IN_ProcessEvents( bool dropInput )
+@@ -1198,10 +1615,20 @@ static void IN_ProcessEvents( bool dropInput )
  				}
  				break;
  
@@ -3600,7 +3612,7 @@ index fb9a0c8..4be45be 100644
  			case SDL_EVENT_WINDOW_FOCUS_GAINED:
  
  				Cvar_SetValue( "com_unfocused", 0 );
-@@ -1214,6 +1629,18 @@ static void IN_ProcessEvents( bool dropInput )
+@@ -1214,6 +1641,18 @@ static void IN_ProcessEvents( bool dropInput )
  				Cvar_SetValue( "com_minimized", 0 );
  
  				break;
@@ -3619,7 +3631,7 @@ index fb9a0c8..4be45be 100644
  			case SDL_EVENT_QUIT:
  				Cmd::ExecuteCommand("quit Closed window");
  				break;
-@@ -1301,13 +1728,20 @@ void IN_Init( void *windowData )
+@@ -1301,13 +1740,20 @@ void IN_Init( void *windowData )
  
  	Log::Debug( "------- Input Initialization -------" );
  

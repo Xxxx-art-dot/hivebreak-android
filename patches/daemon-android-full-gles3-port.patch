@@ -1695,7 +1695,7 @@ index ead875f..30507a8 100644
  enum
  {
 diff --git a/src/engine/renderer/gl_shader.cpp b/src/engine/renderer/gl_shader.cpp
-index 636ddf4..7324ed2 100644
+index 636ddf4..e14dab6 100644
 --- a/src/engine/renderer/gl_shader.cpp
 +++ b/src/engine/renderer/gl_shader.cpp
 @@ -464,9 +464,13 @@ static void addExtension( std::string& str, bool available, int minGlslVersion,
@@ -1773,7 +1773,43 @@ index 636ddf4..7324ed2 100644
  			std::vector<GLHeader*> { &GLVersionDeclaration, &GLVertexHeader } );
  
  		deformShaderCount++;
-@@ -955,11 +980,11 @@ void GLShaderManager::BuildShader( ShaderDescriptor* descriptor ) {
+@@ -936,6 +961,13 @@ void GLShaderManager::BuildShader( ShaderDescriptor* descriptor ) {
+ 	GLint length[1] = { ( GLint ) descriptor->shaderSource.size() };
+ 
+ 	GLuint shader = glCreateShader( descriptor->type );
++#ifdef __ANDROID__
++	if ( !shader ) {
++		extern void GLimp_EnsureContextCurrent();
++		GLimp_EnsureContextCurrent();
++		shader = glCreateShader( descriptor->type );
++	}
++#endif
+ 	GL_CheckErrors();
+ 
+ 	glShaderSource( shader, 1, text, length );
+@@ -943,23 +975,27 @@ void GLShaderManager::BuildShader( ShaderDescriptor* descriptor ) {
+ 
+ 	GL_CheckErrors();
+ 
+-	GLint compiled;
+-	glGetShaderiv( shader, GL_COMPILE_STATUS, &compiled );
++	GLint compiled = GL_FALSE;
++	if ( shader ) {
++		glGetShaderiv( shader, GL_COMPILE_STATUS, &compiled );
++	}
+ 
+-	if ( !compiled ) {
+-		std::string log = GetInfoLog( shader );
+-		std::vector<InfoLogEntry> infoLog = ParseInfoLog( log );
+-		PrintShaderSource( descriptor->name, shader, infoLog );
++	if ( !shader || !compiled ) {
++		std::string log = shader ? GetInfoLog( shader ) : "glCreateShader returned 0 (no active EGL context)";
++		if ( shader ) {
++			std::vector<InfoLogEntry> infoLog = ParseInfoLog( log );
++			PrintShaderSource( descriptor->name, shader, infoLog );
++		}
+ 
+ 		Log::Warn( "Compile log:\n%s", log );
  
  		switch ( descriptor->type ) {
  			case GL_VERTEX_SHADER:
@@ -1788,7 +1824,43 @@ index 636ddf4..7324ed2 100644
  			default:
  				break;
  		}
-@@ -1054,11 +1079,50 @@ ShaderProgramDescriptor* GLShaderManager::FindShaderProgram( std::vector<ShaderE
+@@ -981,6 +1017,13 @@ void GLShaderManager::BuildShaderProgram( ShaderProgramDescriptor* descriptor )
+ 	const int start = Sys::Milliseconds();
+ 
+ 	GLuint program = glCreateProgram();
++#ifdef __ANDROID__
++	if ( !program ) {
++		extern void GLimp_EnsureContextCurrent();
++		GLimp_EnsureContextCurrent();
++		program = glCreateProgram();
++	}
++#endif
+ 	GL_CheckErrors();
+ 
+ 	for ( const GLuint& shader : descriptor->shaders ) {
+@@ -998,14 +1041,15 @@ void GLShaderManager::BuildShaderProgram( ShaderProgramDescriptor* descriptor )
+ 		glProgramParameteri( program, GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL_TRUE );
+ 	}
+ 
+-	GLint linked;
+-	glLinkProgram( program );
+-
+-	glGetProgramiv( program, GL_LINK_STATUS, &linked );
++	GLint linked = GL_FALSE;
++	if ( program ) {
++		glLinkProgram( program );
++		glGetProgramiv( program, GL_LINK_STATUS, &linked );
++	}
+ 
+-	if ( !linked ) {
++	if ( !program || !linked ) {
+ 		Log::Warn( "Link log for %s:", descriptor->mainShader );
+-		Log::Warn( GetInfoLog( program ) );
++		Log::Warn( program ? GetInfoLog( program ) : "glCreateProgram returned 0 (no active EGL context)" );
+ 		ThrowShaderError( "Shader program failed to link!" );
+ 	}
+ 
+@@ -1054,11 +1098,50 @@ ShaderProgramDescriptor* GLShaderManager::FindShaderProgram( std::vector<ShaderE
  		desc.checkSum = Com_BlockChecksum( combinedShaderText.c_str(), combinedShaderText.length() );
  
  		if ( !LoadShaderBinary( shaders, mainShader, &desc ) ) {
@@ -1797,7 +1869,7 @@ index 636ddf4..7324ed2 100644
 +			// Merge deformVertexes body directly into the main vertex shader before compiling.
 +			ShaderDescriptor* mainVS = nullptr;
 +			ShaderDescriptor* deformVS = nullptr;
- 			for ( ShaderDescriptor* shader : buildQueue ) {
++			for ( ShaderDescriptor* shader : buildQueue ) {
 +				if ( shader->type == GL_VERTEX_SHADER ) {
 +					if ( g_glesDeformBodies.count( shader->name ) ) {
 +						deformVS = shader;
@@ -1822,19 +1894,19 @@ index 636ddf4..7324ed2 100644
 +				if ( usedMergedVS && ( shader == mainVS || shader == deformVS ) ) {
 +					continue;
 +				}
- 				BuildShader( shader );
- 				desc.AttachShader( &*shader );
- 			}
- 			BuildShaderProgram( &desc );
-+			if ( usedMergedVS && mergedVS.id ) {
-+				glDeleteShader( mergedVS.id );
-+			}
-+#else
-+			for ( ShaderDescriptor* shader : buildQueue ) {
 +				BuildShader( shader );
 +				desc.AttachShader( &*shader );
 +			}
 +			BuildShaderProgram( &desc );
++			if ( usedMergedVS && mergedVS.id ) {
++				glDeleteShader( mergedVS.id );
++			}
++#else
+ 			for ( ShaderDescriptor* shader : buildQueue ) {
+ 				BuildShader( shader );
+ 				desc.AttachShader( &*shader );
+ 			}
+ 			BuildShaderProgram( &desc );
 +#endif
  			SaveShaderBinary( &desc );
  		}
@@ -2645,10 +2717,40 @@ index ff90dfd..b2bd645 100644
  
  /*
 diff --git a/src/engine/sys/sdl_glimp.cpp b/src/engine/sys/sdl_glimp.cpp
-index 19d21f4..5cea679 100644
+index 19d21f4..738fa59 100644
 --- a/src/engine/sys/sdl_glimp.cpp
 +++ b/src/engine/sys/sdl_glimp.cpp
-@@ -784,6 +784,11 @@ static void GLimp_SetAttributes( const glConfiguration &configuration )
+@@ -204,6 +204,29 @@ SDL_Window *window = nullptr;
+ static SDL_PropertiesID windowProperties;
+ static SDL_GLContext glContext = nullptr;
+ 
++#ifdef __ANDROID__
++void GLimp_EnsureContextCurrent()
++{
++	if ( SDL_GL_GetCurrentContext() != nullptr )
++	{
++		return;
++	}
++	for ( int attempt = 0; attempt < 20; ++attempt )
++	{
++		SDL_PumpEvents();
++		if ( SDL_GL_GetCurrentContext() != nullptr )
++		{
++			return;
++		}
++		if ( window && glContext && SDL_GL_MakeCurrent( window, glContext ) )
++		{
++			return;
++		}
++		SDL_Delay( 25 );
++	}
++}
++#endif
++
+ #ifdef USE_SMP
+ static void GLimp_SetCurrentContext( bool enable )
+ {
+@@ -784,6 +807,11 @@ static void GLimp_SetAttributes( const glConfiguration &configuration )
  		SDL_GL_SetAttribute( SDL_GL_ACCELERATED_VISUAL, 1 );
  	}
  
@@ -2660,7 +2762,7 @@ index 19d21f4..5cea679 100644
  	SDL_GL_SetAttribute( SDL_GL_CONTEXT_MAJOR_VERSION, configuration.major );
  	SDL_GL_SetAttribute( SDL_GL_CONTEXT_MINOR_VERSION, configuration.minor );
  
-@@ -795,6 +800,7 @@ static void GLimp_SetAttributes( const glConfiguration &configuration )
+@@ -795,6 +823,7 @@ static void GLimp_SetAttributes( const glConfiguration &configuration )
  	{
  		SDL_GL_SetAttribute( SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY );
  	}
@@ -2668,7 +2770,7 @@ index 19d21f4..5cea679 100644
  
  	if ( r_glDebugProfile.Get() )
  	{
-@@ -889,6 +895,15 @@ static bool GLimp_CreateWindow( bool fullscreen, bool bordered, const glConfigur
+@@ -889,6 +918,15 @@ static bool GLimp_CreateWindow( bool fullscreen, bool bordered, const glConfigur
  			windowType ? windowType : "",
  			windowType ? " ": "",
  			x, y, w, h );
@@ -2684,7 +2786,7 @@ index 19d21f4..5cea679 100644
  	}
  	else
  	{
-@@ -1103,36 +1118,26 @@ static rserr_t GLimp_SetModeAndResolution( const int mode )
+@@ -1103,36 +1141,26 @@ static rserr_t GLimp_SetModeAndResolution( const int mode )
  static rserr_t GLimp_ValidateBestContext(
  	const int GLEWmajor, glConfiguration &bestValidatedConfiguration, glConfiguration& extendedValidationConfiguration )
  {
@@ -2740,7 +2842,7 @@ index 19d21f4..5cea679 100644
  	struct {
  		int major;
  		int minor;
-@@ -1212,6 +1217,7 @@ static rserr_t GLimp_ValidateBestContext(
+@@ -1212,6 +1240,7 @@ static rserr_t GLimp_ValidateBestContext(
  	}
  
  	return rserr_t::RSERR_OLD_GL;
@@ -2748,7 +2850,7 @@ index 19d21f4..5cea679 100644
  }
  
  static glConfiguration GLimp_ApplyCustomOptions( const int GLEWmajor, const glConfiguration &bestConfiguration )
-@@ -1355,16 +1361,14 @@ static void GLimp_RegisterConfiguration( const glConfiguration& highestConfigura
+@@ -1355,16 +1384,14 @@ static void GLimp_RegisterConfiguration( const glConfiguration& highestConfigura
  		already have happened. */
  		GL_CheckErrors();
  
@@ -2769,7 +2871,7 @@ index 19d21f4..5cea679 100644
  		if ( glGetError() != GL_NO_ERROR )
  		{
  			glConfig.glCoreProfile = false;
-@@ -1390,6 +1394,7 @@ static void GLimp_RegisterConfiguration( const glConfiguration& highestConfigura
+@@ -1390,6 +1417,7 @@ static void GLimp_RegisterConfiguration( const glConfiguration& highestConfigura
  			logger.Debug( "Provided OpenGL context uses %s profile.",
  			providedProfileName );
  		}
@@ -2777,7 +2879,7 @@ index 19d21f4..5cea679 100644
  	}
  
  	{
-@@ -1410,17 +1415,31 @@ static void GLimp_RegisterConfiguration( const glConfiguration& highestConfigura
+@@ -1410,17 +1438,31 @@ static void GLimp_RegisterConfiguration( const glConfiguration& highestConfigura
  	}
  
  	{
@@ -2811,7 +2913,7 @@ index 19d21f4..5cea679 100644
  	if ( glConfig.glMajor >= 3 )
  	{
  		// Check if context is forward compatible.
-@@ -1442,6 +1461,7 @@ static void GLimp_RegisterConfiguration( const glConfiguration& highestConfigura
+@@ -1442,6 +1484,7 @@ static void GLimp_RegisterConfiguration( const glConfiguration& highestConfigura
  	{
  		glConfig.glForwardCompatibleContext = false;
  	}
@@ -2819,7 +2921,7 @@ index 19d21f4..5cea679 100644
  
  	// Get our config strings.
  	Q_strncpyz( glConfig.vendor_string, ( char * ) glGetString( GL_VENDOR ), sizeof( glConfig.vendor_string ) );
-@@ -1504,6 +1524,9 @@ static rserr_t GLimp_CheckOpenGLVersion( const glConfiguration &requestedConfigu
+@@ -1504,6 +1547,9 @@ static rserr_t GLimp_CheckOpenGLVersion( const glConfiguration &requestedConfigu
  
  static void GLimp_CheckGLEW( const glConfiguration &requestedConfiguration )
  {
@@ -2829,7 +2931,7 @@ index 19d21f4..5cea679 100644
  	GLenum glewResult = glewInit();
  
  #ifdef GLEW_ERROR_NO_GLX_DISPLAY
-@@ -1523,6 +1546,7 @@ static void GLimp_CheckGLEW( const glConfiguration &requestedConfiguration )
+@@ -1523,6 +1569,7 @@ static void GLimp_CheckGLEW( const glConfiguration &requestedConfiguration )
  			glewGetErrorString( glewResult ),
  			ContextDescription( requestedConfiguration ) );
  	}
@@ -2837,7 +2939,7 @@ index 19d21f4..5cea679 100644
  }
  
  // We should make sure every workaround returns false if restart already happened.
-@@ -1587,8 +1611,9 @@ static rserr_t GLimp_SetMode( const int mode, const bool fullscreen, const bool
+@@ -1587,8 +1634,9 @@ static rserr_t GLimp_SetMode( const int mode, const bool fullscreen, const bool
  {
  	logger.Notice("Initializing OpenGL display" );
  
@@ -2848,7 +2950,7 @@ index 19d21f4..5cea679 100644
  	{
  		const GLubyte * glewVersion = glewGetString( GLEW_VERSION );
  
-@@ -1604,6 +1629,7 @@ static rserr_t GLimp_SetMode( const int mode, const bool fullscreen, const bool
+@@ -1604,6 +1652,7 @@ static rserr_t GLimp_SetMode( const int mode, const bool fullscreen, const bool
  			logger.Warn( "GLEW version < 2.0.0 doesn't support OpenGL core profiles." );
  		}
  	}
@@ -2856,7 +2958,7 @@ index 19d21f4..5cea679 100644
  
  	{
  		rserr_t err = GLimp_SetModeAndResolution( mode );
-@@ -2013,6 +2039,121 @@ glFboShim_t GL_fboShim;
+@@ -2013,6 +2062,123 @@ glFboShim_t GL_fboShim;
  
  static void GLimp_InitExtensions()
  {
@@ -2969,7 +3071,9 @@ index 19d21f4..5cea679 100644
 +	}
 +
 +	// Each bone in vertexSkinning_vp.glsl uses 2 vec4s (8 floats), not a 4x4 matrix (16 floats).
-+	int reservedComponents = 256;
++	// Reserve 384 components (96 vec4s) for matrices/lighting uniforms -> 80 GPU bones on Adreno 618
++	// (comfortably covers 46-bone SMG and all player/weapon MD5/IQM models without uniform overflow).
++	int reservedComponents = 384;
 +	glConfig.maxVertexSkinningBones = Math::Clamp( ( glConfig.maxVertexUniforms - reservedComponents ) / 8, 0, MAX_BONES );
 +	glConfig.vboVertexSkinningAvailable = r_vboVertexSkinning->integer && ( glConfig.maxVertexSkinningBones >= 12 );
 +
@@ -2978,7 +3082,7 @@ index 19d21f4..5cea679 100644
  	logger.Notice("Initializing OpenGL extensions" );
  
  	Cvar::Latch( r_arb_bindless_texture );
-@@ -2677,6 +2818,7 @@ static void GLimp_InitExtensions()
+@@ -2677,6 +2843,7 @@ static void GLimp_InitExtensions()
  	glConfig.vboVertexSkinningAvailable = r_vboVertexSkinning->integer && ( ( glConfig.maxVertexSkinningBones >= 12 ) ? true : false );
  
  	GL_CheckErrors();
@@ -2986,7 +3090,7 @@ index 19d21f4..5cea679 100644
  }
  
  static void GLimp_EnableAvailableFeatures()
-@@ -3215,12 +3357,21 @@ void GLimp_LogComment_( std::string comment )
+@@ -3215,12 +3382,21 @@ void GLimp_LogComment_( std::string comment )
  
  	Q_snprintf( buf, sizeof( buf ), "%s\n", comment.c_str() );
  

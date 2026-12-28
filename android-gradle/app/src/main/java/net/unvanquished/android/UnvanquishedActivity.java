@@ -51,6 +51,8 @@ public class UnvanquishedActivity extends SDLActivity {
     private static volatile TouchGuideOverlay sTouchOverlay;
     private static volatile boolean sLayoutSyncedOnce = false;
     private static final AtomicBoolean sDownloadCancel = new AtomicBoolean(false);
+    private static final java.util.concurrent.atomic.AtomicLong sDownloadSeq =
+        new java.util.concurrent.atomic.AtomicLong(0);
     private static volatile Thread sDownloadThread = null;
 
     public static native void nativeSetTouchLayout(float[] layout);
@@ -60,7 +62,17 @@ public class UnvanquishedActivity extends SDLActivity {
     public static native void nativeOnDownloadSize(long totalBytes);
     public static native void nativeOnDownloadFinished(boolean ok);
 
+    private static String normalizeHttpUrl(String raw) {
+        if (raw == null) return "";
+        String trimmed = raw.trim();
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+            return trimmed;
+        }
+        return "http://" + trimmed;
+    }
+
     public static void cancelHttpDownload() {
+        sDownloadSeq.incrementAndGet();
         sDownloadCancel.set(true);
         Thread t = sDownloadThread;
         if (t != null) {
@@ -69,18 +81,23 @@ public class UnvanquishedActivity extends SDLActivity {
     }
 
     public static void startHttpDownload(
-            final String pakserverUrl,
-            final String fileUrl,
+            final String pakserverUrlRaw,
+            final String fileUrlRaw,
             final String destPath,
             final String referer) {
         cancelHttpDownload();
         sDownloadCancel.set(false);
+        final long reqId = sDownloadSeq.incrementAndGet();
+        final String pakserverUrl = normalizeHttpUrl(pakserverUrlRaw);
+        final String fileUrl = normalizeHttpUrl(fileUrlRaw);
+
         Thread t = new Thread(() -> {
             boolean ok = false;
             File outFile = new File(destPath);
             HttpURLConnection conn = null;
             try {
-                // Step 1: Verify PAKSERVER permission file
+                // Step 1: Verify PAKSERVER permission file (matching desktop Daemon libcurl behavior:
+                // HTTP 200 with either empty 0-byte file OR "ALLOW_UNRESTRICTED_DOWNLOAD" prefix).
                 conn = (HttpURLConnection) new URL(pakserverUrl).openConnection();
                 conn.setInstanceFollowRedirects(true);
                 conn.setConnectTimeout(15000);
@@ -105,12 +122,14 @@ public class UnvanquishedActivity extends SDLActivity {
                 }
                 conn.disconnect();
                 conn = null;
-                String magic = new String(magicBuf, 0, magicRead, StandardCharsets.US_ASCII);
-                if (!magic.startsWith("ALLOW_UNRESTRICTED_DOWNLOAD")) {
-                    Log.w(TAG, "PAKSERVER content mismatch: " + magic);
-                    return;
+                if (magicRead > 0) {
+                    String magic = new String(magicBuf, 0, magicRead, StandardCharsets.US_ASCII).trim();
+                    if (!magic.isEmpty() && !magic.startsWith("ALLOW_UNRESTRICTED_DOWNLOAD")) {
+                        Log.w(TAG, "PAKSERVER content mismatch: " + magic);
+                        return;
+                    }
                 }
-                if (sDownloadCancel.get()) return;
+                if (sDownloadCancel.get() || sDownloadSeq.get() != reqId) return;
 
                 // Step 2: Download actual .dpk package with streaming progress
                 File parent = outFile.getParentFile();
@@ -131,7 +150,7 @@ public class UnvanquishedActivity extends SDLActivity {
                     return;
                 }
                 long contentLen = conn.getContentLengthLong();
-                if (contentLen > 0) {
+                if (contentLen > 0 && sDownloadSeq.get() == reqId) {
                     nativeOnDownloadSize(contentLen);
                 }
                 long totalWritten = 0;
@@ -139,14 +158,14 @@ public class UnvanquishedActivity extends SDLActivity {
                 try (InputStream in = new BufferedInputStream(conn.getInputStream(), 32768);
                      FileOutputStream fos = new FileOutputStream(outFile)) {
                     int n;
-                    while (!sDownloadCancel.get() && (n = in.read(buf)) != -1) {
+                    while (!sDownloadCancel.get() && sDownloadSeq.get() == reqId && (n = in.read(buf)) != -1) {
                         fos.write(buf, 0, n);
                         totalWritten += n;
                         nativeOnDownloadProgress(totalWritten);
                     }
                     fos.flush();
                 }
-                if (!sDownloadCancel.get()) {
+                if (!sDownloadCancel.get() && sDownloadSeq.get() == reqId) {
                     ok = true;
                     Log.i(TAG, "Downloaded " + totalWritten + " bytes -> " + destPath);
                 }
@@ -159,12 +178,14 @@ public class UnvanquishedActivity extends SDLActivity {
                 if (!ok && outFile.exists()) {
                     outFile.delete();
                 }
-                try {
-                    nativeOnDownloadFinished(ok);
-                } catch (UnsatisfiedLinkError ignored) {
+                if (sDownloadSeq.get() == reqId) {
+                    try {
+                        nativeOnDownloadFinished(ok);
+                    } catch (UnsatisfiedLinkError ignored) {
+                    }
                 }
             }
-        }, "UnvHttpDownload");
+        }, "HivebreakHttpDownload");
         t.setDaemon(true);
         sDownloadThread = t;
         t.start();
@@ -296,7 +317,9 @@ public class UnvanquishedActivity extends SDLActivity {
         sLayoutSyncedOnce = false;
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        applyImmersiveFullscreen();
+        if (getWindow() != null && getWindow().getDecorView() != null) {
+            getWindow().getDecorView().post(this::applyImmersiveFullscreen);
+        }
 
         // Initialize Start.io AdBridge and bind native JNI callbacks strictly AFTER
         // SDLActivity.onCreate() has loaded libmain.so via loadLibraries().

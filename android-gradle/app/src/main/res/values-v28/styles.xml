@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- API 28+: keep display-cutout area solid black ('never') so the ad's top-left close (X)
-         and bottom-left info (i) buttons stay clear of camera punch-holes and always clickable,
-         while eliminating any translucent game bleed-through strip. -->
-    <style name="Theme.Hivebreak.AdOverlay" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen">
-        <item name="android:windowIsTranslucent">false</item>
+    <!-- API 28+: preserve live EGL surface (windowIsTranslucent=true) while painting solid
+         opaque black across the window and keeping display-cutout area black ('never') so
+         ad close (X) and info (i) buttons stay clear of camera punch-holes. -->
+    <style name="Theme.Hivebreak.AdOverlay" parent="@android:style/Theme.Translucent.NoTitleBar.Fullscreen">
+        <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:colorBackground">@android:color/black</item>
         <item name="android:windowFullscreen">true</item>

@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Opaque black fullscreen theme for Start.io interstitial & rewarded overlay activities.
-         Replaces Start.io's default Theme.Translucent so the underlying game screen never bleeds
-         through along display-cutout margins and the status bar stays hidden. -->
-    <style name="Theme.Hivebreak.AdOverlay" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen">
-        <item name="android:windowIsTranslucent">false</item>
+    <!-- Opaque-black fullscreen theme for Start.io interstitial & rewarded overlay activities.
+         NOTE: windowIsTranslucent MUST stay true so Android does NOT call onStop() /
+         SDLSurface.surfaceDestroyed() on UnvanquishedActivity while an ad is open (preserving
+         the live OpenGL ES 3.2 EGL surface & shader programs). Solid @android:color/black
+         windowBackground completely blocks any underlying game bleed-through. -->
+    <style name="Theme.Hivebreak.AdOverlay" parent="@android:style/Theme.Translucent.NoTitleBar.Fullscreen">
+        <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:colorBackground">@android:color/black</item>
         <item name="android:windowFullscreen">true</item>

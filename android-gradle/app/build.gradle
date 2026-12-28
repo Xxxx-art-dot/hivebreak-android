@@ -1,0 +1,89 @@
+plugins {
+    id 'com.android.application'
+}
+
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file("keystore.properties")
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+def releaseStoreFilePath = System.getenv("HIVEBREAK_KEYSTORE_FILE") ?: keystoreProps.getProperty("storeFile")
+def releaseStorePassword = System.getenv("HIVEBREAK_KEYSTORE_PASSWORD") ?: keystoreProps.getProperty("storePassword")
+def releaseKeyAlias      = System.getenv("HIVEBREAK_KEY_ALIAS") ?: keystoreProps.getProperty("keyAlias")
+def releaseKeyPassword   = System.getenv("HIVEBREAK_KEY_PASSWORD") ?: keystoreProps.getProperty("keyPassword")
+def hasReleaseSigning    = releaseStoreFilePath && releaseStorePassword && releaseKeyAlias && releaseKeyPassword
+
+android {
+    // Keep namespace aligned with existing SDL3/Daemon JNI classes while publishing under com.hivebreak.game
+    namespace 'net.unvanquished.android'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.hivebreak.game"
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseStoreFilePath)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+            minifyEnabled false
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            // Uses standard Android debug keystore automatically
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
+    sourceSets {
+        main {
+            java.srcDirs = [
+                'src/main/java',
+                '../../android-deps-src/SDL/android-project/app/src/main/java'
+            ]
+            res.srcDirs = ['src/main/res']
+            jniLibs.srcDirs = ['src/main/jniLibs']
+        }
+    }
+}
+
+dependencies {
+    // Pinned Start.io (formerly StartApp) Android In-App SDK — latest version compatible with compileSdk 35 / AGP 8.5.2
+    implementation 'com.startapp:inapp-sdk:5.2.6'
+}

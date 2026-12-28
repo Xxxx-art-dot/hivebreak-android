@@ -1,0 +1,3522 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 387f973..e7faa17 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -546,63 +546,58 @@ else()
+ 
+     # Look for OpenGL here before we potentially switch to looking for static libs.
+     if (BUILD_CLIENT)
+-        if (YOKAI_TARGET_SYSTEM_XDG_COMPATIBILITY)
+-            # Set LEGACY OpenGL ABI if the variable is not explictly set.
+-            # The backward-incompatible GLVND OpenGL ABI should only be used
+-            # by developers who have a good reason to require it.
+-            # See: https://github.com/DaemonEngine/Daemon/issues/945#issuecomment-1835091256
+-            set(OpenGL_GL_PREFERENCE "LEGACY" CACHE STRING "Linux OpenGL ABI (LEGACY or GLVND).")
+-        endif()
+-
+-        find_package(OpenGL REQUIRED)
+-        include_directories(${OPENGL_INCLUDE_DIR})
+-        set(LIBS_CLIENT ${LIBS_CLIENT} OpenGL::GL)
+-
+-        # When OpenGL_GL_PREFERENCE is set but neither GLVND nor LEGACY are available,
+-        # This code is unreachable since it already errored out at find_package time.
+-        # This code only executes if OpenGL is supported, either because the GLVND ABI
+-        # is available, either because the LEGACY ABI is available.
+-        if (YOKAI_TARGET_SYSTEM_XDG_COMPATIBILITY)
+-            if (NOT OPENGL_gl_LIBRARY)
+-                # When OpenGL_GL_PREFERENCE is supported and GLVND is available
+-                # OPENGL_gl_LIBRARY is expected to be empty. So we can use the
+-                # emptyness of OPENGL_gl_LIBRARY to detect that CMake supports
+-                # OpenGL_GL_PREFERENCE and GLVND is used:
+-                # > If the GLVND OpenGL and GLX libraries are available, prefer them.
+-                # > This forces OPENGL_gl_LIBRARY to be empty.
+-                # -- https://cmake.org/cmake/help/latest/module/FindOpenGL.html
+-                set(OpenGL_selected_ABI "GLVND")
+-                set(OpenGL_selected_LIBRARY "${OPENGL_opengl_LIBRARY}")
+-            else()
+-                # When OpenGL_GL_PREFERENCE is not supported or GLVND is not available
+-                # the OPENGL_gl_LIBRARY is always set, so if it is set, it means the ABI
+-                # is the LEGACY one.
+-                set(OpenGL_selected_ABI "LEGACY")
+-                set(OpenGL_selected_LIBRARY "${OPENGL_gl_LIBRARY}")
++        if (YOKAI_TARGET_SYSTEM_ANDROID)
++            add_definitions("-DDAEMON_GLES=1")
++            find_library(GLESV3_LIB GLESv3 REQUIRED)
++            find_library(EGL_LIB EGL REQUIRED)
++            find_library(ANDROID_LOG_LIB log REQUIRED)
++            find_library(ANDROID_LIB android REQUIRED)
++            set(LIBS_CLIENT ${LIBS_CLIENT} ${GLESV3_LIB} ${EGL_LIB} ${ANDROID_LOG_LIB} ${ANDROID_LIB})
++        else()
++            if (YOKAI_TARGET_SYSTEM_XDG_COMPATIBILITY)
++                # Set LEGACY OpenGL ABI if the variable is not explictly set.
++                # The backward-incompatible GLVND OpenGL ABI should only be used
++                # by developers who have a good reason to require it.
++                # See: https://github.com/DaemonEngine/Daemon/issues/945#issuecomment-1835091256
++                set(OpenGL_GL_PREFERENCE "LEGACY" CACHE STRING "Linux OpenGL ABI (LEGACY or GLVND).")
+             endif()
+ 
+-            if (OpenGL_selected_ABI STREQUAL "GLVND")
+-                message(WARNING "The GLVND OpenGL ABI is backward incompatible with legacy drivers.\nSee https://github.com/DaemonEngine/Daemon/issues/945")
+-            endif()
++            find_package(OpenGL REQUIRED)
++            include_directories(${OPENGL_INCLUDE_DIR})
++            set(LIBS_CLIENT ${LIBS_CLIENT} OpenGL::GL)
+ 
+-            if (OpenGL_GL_PREFERENCE STREQUAL "GLVND")
+-                if (NOT OPENGL_opengl_LIBRARY)
+-                    message(WARNING "GLVND OpenGL ABI not available but LEGACY is.\nTry OpenGL_GL_PREFERENCE=LEGACY")
+-                    message(FATAL_ERROR "Could NOT find GLVND libOpenGL.so")
+-                endif()
+-            else()
++            if (YOKAI_TARGET_SYSTEM_XDG_COMPATIBILITY)
+                 if (NOT OPENGL_gl_LIBRARY)
+-                    message(WARNING "LEGACY OpenGL ABI not available but GLVND is.\nTry OpenGL_GL_PREFERENCE=GLVND")
+-                    message(FATAL_ERROR "Could NOT find LEGACY libGL.so")
++                    set(OpenGL_selected_ABI "GLVND")
++                    set(OpenGL_selected_LIBRARY "${OPENGL_opengl_LIBRARY}")
++                else()
++                    set(OpenGL_selected_ABI "LEGACY")
++                    set(OpenGL_selected_LIBRARY "${OPENGL_gl_LIBRARY}")
++                endif()
++
++                if (OpenGL_selected_ABI STREQUAL "GLVND")
++                    message(WARNING "The GLVND OpenGL ABI is backward incompatible with legacy drivers.\nSee https://github.com/DaemonEngine/Daemon/issues/945")
++                endif()
++
++                if (OpenGL_GL_PREFERENCE STREQUAL "GLVND")
++                    if (NOT OPENGL_opengl_LIBRARY)
++                        message(WARNING "GLVND OpenGL ABI not available but LEGACY is.\nTry OpenGL_GL_PREFERENCE=LEGACY")
++                        message(FATAL_ERROR "Could NOT find GLVND libOpenGL.so")
++                    endif()
++                else()
++                    if (NOT OPENGL_gl_LIBRARY)
++                        message(WARNING "LEGACY OpenGL ABI not available but GLVND is.\nTry OpenGL_GL_PREFERENCE=GLVND")
++                        message(FATAL_ERROR "Could NOT find LEGACY libGL.so")
++                    endif()
+                 endif()
+-            endif()
+ 
+-            message(STATUS "Found OpenGL ABI: ${OpenGL_selected_ABI}")
+-            message(STATUS "Found OpenGL library: ${OpenGL_selected_LIBRARY}")
++                message(STATUS "Found OpenGL ABI: ${OpenGL_selected_ABI}")
++                message(STATUS "Found OpenGL library: ${OpenGL_selected_LIBRARY}")
+ 
+-            yokai_add_buildinfo("char*" "DAEMON_OPENGL_ABI_STRING" "\"${OpenGL_selected_ABI}\"")
+-            add_definitions("-DDAEMON_OPENGL_ABI_${OpenGL_selected_ABI}")
+-            add_definitions("-DDAEMON_OPENGL_ABI")
++                yokai_add_buildinfo("char*" "DAEMON_OPENGL_ABI_STRING" "\"${OpenGL_selected_ABI}\"")
++                add_definitions("-DDAEMON_OPENGL_ABI_${OpenGL_selected_ABI}")
++                add_definitions("-DDAEMON_OPENGL_ABI")
++            endif()
+         endif()
+     endif()
+ endif()
+@@ -661,12 +656,11 @@ if (BUILD_CLIENT OR BUILD_TTY_CLIENT OR BUILD_SERVER OR BUILD_DUMMY_APP)
+     set_target_properties(srclibs-findlocale PROPERTIES POSITION_INDEPENDENT_CODE 1 FOLDER "libs")
+     set(LIBS_ENGINE ${LIBS_ENGINE} srclibs-findlocale)
+ 
+-    # Nettle
++    # Nettle & GMP (real RSA pubkey authentication enabled on Android!)
+     find_package(Nettle REQUIRED)
+     include_directories(${NETTLE_INCLUDE_DIR})
+     set(LIBS_ENGINE ${LIBS_ENGINE} ${NETTLE_LIBRARIES})
+ 
+-    # GMP
+     find_package(GMP REQUIRED)
+     include_directories(${GMP_INCLUDE_DIR})
+     set(LIBS_ENGINE ${LIBS_ENGINE} ${GMP_LIBRARIES})
+@@ -674,9 +668,13 @@ endif()
+ 
+ if (BUILD_CLIENT OR BUILD_TTY_CLIENT)
+     # CURL
+-    find_package(CURL REQUIRED)
+-    include_directories(${CURL_INCLUDE_DIRS})
+-    set(LIBS_CLIENTBASE ${LIBS_CLIENTBASE} ${CURL_LIBRARIES})
++    if (YOKAI_TARGET_SYSTEM_ANDROID)
++        add_definitions("-DDAEMON_NO_CURL=1")
++    else()
++        find_package(CURL REQUIRED)
++        include_directories(${CURL_INCLUDE_DIRS})
++        set(LIBS_CLIENTBASE ${LIBS_CLIENTBASE} ${CURL_LIBRARIES})
++    endif()
+ 
+     if (USE_MUMBLE)
+         # Mumble link
+@@ -686,7 +684,7 @@ if (BUILD_CLIENT OR BUILD_TTY_CLIENT)
+     endif()
+ endif()
+ 
+-# SDL, required for all targets on win32 because of iconv and SDL_SetHint(SDL_TIMER_RESOLUTION, 0)
++# SDL, required for all targets on win32/android because of SDL_main and Android storage paths
+ if (BUILD_CLIENT OR YOKAI_TARGET_SYSTEM_WINDOWS)
+     # Use our detected architecture instead of letting SDL do it again
+     # Note that sdlcpu.cmake is only included on a random subset of platforms
+@@ -703,7 +701,7 @@ if (BUILD_CLIENT OR YOKAI_TARGET_SYSTEM_WINDOWS)
+     find_package(SDL3 REQUIRED CONFIG)
+     message("Found SDL3 ${SDL3_VERSION}: ${SDL3_DIR}")
+ 
+-    if (YOKAI_TARGET_SYSTEM_WINDOWS)
++    if (YOKAI_TARGET_SYSTEM_WINDOWS OR YOKAI_TARGET_SYSTEM_ANDROID)
+         set(LIBS_ENGINE_BASE ${LIBS_ENGINE_BASE} SDL3::SDL3)
+     else()
+         set(LIBS_CLIENT ${LIBS_CLIENT} SDL3::SDL3)
+@@ -792,6 +790,14 @@ if (BUILD_CLIENT)
+     find_package(WebP REQUIRED)
+     include_directories(${WEBP_INCLUDE_DIRS})
+     set(LIBS_CLIENT ${LIBS_CLIENT} ${WEBP_LIBRARIES})
++    find_library(SHARPYUV_LIBRARY NAMES sharpyuv)
++    if (SHARPYUV_LIBRARY)
++        set(LIBS_CLIENT ${LIBS_CLIENT} ${SHARPYUV_LIBRARY})
++    endif()
++    find_library(CPUFEATURES_WEBP_LIBRARY NAMES cpufeatures-webp)
++    if (CPUFEATURES_WEBP_LIBRARY)
++        set(LIBS_CLIENT ${LIBS_CLIENT} ${CPUFEATURES_WEBP_LIBRARY})
++    endif()
+ 
+     find_package(JPEG REQUIRED)
+     include_directories(${JPEG_INCLUDE_DIR})
+@@ -805,10 +811,12 @@ if (BUILD_CLIENT)
+     include_directories(${FREETYPE_INCLUDE_DIRS})
+     set(LIBS_CLIENT ${LIBS_CLIENT} ${FREETYPE_LIBRARIES})
+ 
+-    find_package(GLEW REQUIRED)
+-    include_directories(${GLEW_INCLUDE_DIR})
+-    set(LIBS_CLIENT ${LIBS_CLIENT} ${GLEW_LIBRARIES})
+-    add_definitions(-DGLEW_NO_GLU)
++    if (NOT YOKAI_TARGET_SYSTEM_ANDROID)
++        find_package(GLEW REQUIRED)
++        include_directories(${GLEW_INCLUDE_DIR})
++        set(LIBS_CLIENT ${LIBS_CLIENT} ${GLEW_LIBRARIES})
++        add_definitions(-DGLEW_NO_GLU)
++    endif()
+ 
+     set(backup_find_framework ${CMAKE_FIND_FRAMEWORK})
+     set(CMAKE_FIND_FRAMEWORK NEVER) # Mac's system OpenAL doesn't have efx.h
+@@ -833,7 +841,15 @@ endif()
+ # Engine
+ ################################################################################
+ macro(AddApplicationInternal Target Executable)
+-    add_executable(${Target} ${Sources})
++    if (YOKAI_TARGET_SYSTEM_ANDROID AND "${Target}" STREQUAL "client")
++        add_library(${Target} SHARED ${A_ApplicationMain})
++        set(_TARGET_OUTPUT_NAME "main")
++        set(_TARGET_PREFIX "lib")
++    else()
++        add_executable(${Target} ${Sources})
++        set(_TARGET_OUTPUT_NAME "${Executable}")
++        set(_TARGET_PREFIX "")
++    endif()
+     target_link_libraries(${Target} ${A_Target}-objects ${CPP23SupportLibrary})
+ 
+     if (DEPS_DIR AND HAS_NACL)
+@@ -844,7 +860,7 @@ macro(AddApplicationInternal Target Executable)
+     set_property(TARGET ${Target} APPEND PROPERTY LINK_OPTIONS ${A_LinkFlags})
+     set_property(TARGET ${Target} APPEND PROPERTY INCLUDE_DIRECTORIES ${ENGINE_DIR} ${MOUNT_DIR} ${LIB_DIR})
+     set_property(TARGET ${Target} APPEND PROPERTY COMPILE_DEFINITIONS ${A_Definitions})
+-    set_target_properties(${Target} PROPERTIES OUTPUT_NAME "${Executable}" PREFIX "" FOLDER "engine")
++    set_target_properties(${Target} PROPERTIES OUTPUT_NAME "${_TARGET_OUTPUT_NAME}" PREFIX "${_TARGET_PREFIX}" FOLDER "engine")
+ 
+     # Append Windows specific manifests.
+     # Adding the .manifest as a source works better for MSVC, but it has no
+diff --git a/cmake/DaemonGame.cmake b/cmake/DaemonGame.cmake
+index 82843db..f5147fc 100644
+--- a/cmake/DaemonGame.cmake
++++ b/cmake/DaemonGame.cmake
+@@ -137,7 +137,9 @@ function(buildGameModule module_slug)
+ 
+ 	if (module_slug STREQUAL "native-dll")
+ 		add_library("${module_target}" MODULE ${module_target_args})
+-		set_target_properties(${module_target} PROPERTIES PREFIX "")
++		if (NOT YOKAI_TARGET_SYSTEM_ANDROID)
++			set_target_properties(${module_target} PROPERTIES PREFIX "")
++		endif()
+ 		set(GAMEMODULE_DEFINITIONS "${GAMEMODULE_DEFINITIONS};BUILD_VM_IN_PROCESS")
+ 	else()
+ 		if (module_slug STREQUAL "native-exe")
+diff --git a/cmake/DaemonNaclFlags.cmake b/cmake/DaemonNaclFlags.cmake
+index cbdc4b5..2c44a81 100644
+--- a/cmake/DaemonNaclFlags.cmake
++++ b/cmake/DaemonNaclFlags.cmake
+@@ -52,6 +52,8 @@ else()
+ 		add_definitions(-DNACL_WINDOWS=0 -DNACL_LINUX=0 -DNACL_ANDROID=0 -DNACL_FREEBSD=0 -DNACL_OSX=1)
+ 	elseif (YOKAI_TARGET_SYSTEM_LINUX)
+ 		add_definitions(-DNACL_WINDOWS=0 -DNACL_LINUX=1 -DNACL_ANDROID=0 -DNACL_FREEBSD=0 -DNACL_OSX=0)
++	elseif (YOKAI_TARGET_SYSTEM_ANDROID)
++		add_definitions(-DNACL_WINDOWS=0 -DNACL_LINUX=1 -DNACL_ANDROID=1 -DNACL_FREEBSD=0 -DNACL_OSX=0)
+ 	elseif (YOKAI_TARGET_SYSTEM_FREEBSD)
+ 		add_definitions(-DNACL_WINDOWS=0 -DNACL_LINUX=0 -DNACL_ANDROID=0 -DNACL_FREEBSD=1 -DNACL_OSX=0)
+ 	elseif (YOKAI_TARGET_SYSTEM_WINDOWS)
+diff --git a/libs/nacl/native_client/src/shared/imc/posix/nacl_imc_posix.cc b/libs/nacl/native_client/src/shared/imc/posix/nacl_imc_posix.cc
+index 6380325..e58b78b 100644
+--- a/libs/nacl/native_client/src/shared/imc/posix/nacl_imc_posix.cc
++++ b/libs/nacl/native_client/src/shared/imc/posix/nacl_imc_posix.cc
+@@ -81,7 +81,7 @@ int NaClWouldBlock(void) {
+   return errno == EAGAIN;
+ }
+ int NaClGetLastErrorString(char* buffer, size_t length) {
+-#if NACL_LINUX && defined(__GLIBC__)
++#if NACL_LINUX && (defined(__GLIBC__) || (defined(__ANDROID__) && defined(_GNU_SOURCE)))
+   char* message;
+   /*
+    * Note some Linux distributions provide only GNU version of strerror_r().
+diff --git a/src.cmake b/src.cmake
+index df4b327..9cf32df 100644
+--- a/src.cmake
++++ b/src.cmake
+@@ -272,6 +272,8 @@ set(CLIENTBASELIST
+     ${ENGINE_DIR}/client/key_identification.h
+     ${ENGINE_DIR}/client/keycodes.h
+     ${ENGINE_DIR}/client/keys.h
++    ${ENGINE_DIR}/sys/ad_bridge_android.cpp
++    ${ENGINE_DIR}/sys/ad_bridge_android.h
+ )
+ 
+ set(CLIENTLIST
+diff --git a/src/common/Endian.h b/src/common/Endian.h
+index c8276f7..a91c1fe 100644
+--- a/src/common/Endian.h
++++ b/src/common/Endian.h
+@@ -72,17 +72,15 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ # define Q3_BYTE_ORDER _BYTE_ORDER
+ 
+ #elif defined( __ANDROID__ )
+-// Android specific code, see: https://svn.boost.org/trac/boost/ticket/7528
+-// Here we can use machine/_types.h, see:
+-// http://stackoverflow.com/questions/6212951/endianness-of-android-ndk
+-# include "machine/_types.h"
+-# ifdef __ARMEB__
++// Android Bionic provides standard <endian.h> (machine/_types.h was removed in modern NDKs).
++# include <endian.h>
++# if defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+ #  define Q3_BIG_ENDIAN
+ #  define Q3_BYTE_ORDER 4321
+ # else
+ #  define Q3_LITTLE_ENDIAN
+ #  define Q3_BYTE_ORDER 1234
+-# endif // __ARMEB__
++# endif
+ 
+ #elif defined(_BIG_ENDIAN) && !defined(_LITTLE_ENDIAN) || \
+     defined(__BIG_ENDIAN__) && !defined(__LITTLE_ENDIAN__) || \
+diff --git a/src/common/FileSystem.cpp b/src/common/FileSystem.cpp
+index 6ab2430..fe2ee6a 100644
+--- a/src/common/FileSystem.cpp
++++ b/src/common/FileSystem.cpp
+@@ -71,6 +71,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ #ifdef __APPLE__
+ #include <mach-o/dyld.h>
+ #endif
++#if defined(__ANDROID__) && !defined(BUILD_VM)
++#include <dlfcn.h>
++#include <SDL3/SDL.h>
++#endif
+ 
+ Log::Logger fsLogs(VM_STRING_PREFIX "fs", "[FS]", Log::Level::NOTICE);
+ 
+@@ -2315,6 +2319,12 @@ std::string DefaultLibPath()
+ 	*p = L'\0';
+ 
+ 	return Str::UTF16To8(buffer);
++#elif defined(__ANDROID__)
++	Dl_info info;
++	if (dladdr(reinterpret_cast<const void*>(&DefaultLibPath), &info) && info.dli_fname) {
++		return Path::DirName(info.dli_fname);
++	}
++	return "";
+ #elif defined(__linux__) || defined(__FreeBSD__)
+ 	ssize_t len = 64;
+ 	while (true) {
+@@ -2361,6 +2371,15 @@ std::string DefaultHomePath()
+ 	if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, SHGFP_TYPE_CURRENT, buffer))) {
+ 		return Path::Build(Path::Build(Str::UTF16To8(buffer), "My Games"), PRODUCT_NAME);
+ 	}
++#elif defined(__ANDROID__)
++	const char* extPath = SDL_GetAndroidExternalStoragePath();
++	if (extPath && extPath[0]) {
++		return extPath;
++	}
++	const char* intPath = SDL_GetAndroidInternalStoragePath();
++	if (intPath && intPath[0]) {
++		return intPath;
++	}
+ #elif defined(__APPLE__)
+ 	const char* home = getenv("HOME");
+ 	if (home && home[0]) {
+@@ -2386,6 +2405,12 @@ std::string DefaultHomePath()
+ #ifndef _WIN32
+ std::string DefaultTempPath()
+ {
++#ifdef __ANDROID__
++	const char* cachePath = SDL_GetAndroidCachePath();
++	if (cachePath && cachePath[0]) {
++		return cachePath;
++	}
++#endif
+ 	const char* tmpDir = getenv("TMPDIR");
+ 	if (!tmpDir || !tmpDir[0]) {
+ 		tmpDir = "/tmp";
+diff --git a/src/common/IPC/Primitives.cpp b/src/common/IPC/Primitives.cpp
+index 14bdd8c..f94457a 100644
+--- a/src/common/IPC/Primitives.cpp
++++ b/src/common/IPC/Primitives.cpp
+@@ -42,6 +42,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ #ifndef __native_client__
+ #include <sys/socket.h>
+ #endif
++#if defined(__ANDROID__) && !defined(BUILD_VM)
++#include <android/sharedmem.h>
++#endif
+ #endif
+ 
+ #ifdef BUILD_VM
+@@ -575,12 +578,19 @@ SharedMemory SharedMemory::Create(size_t size)
+ 	// Round size up to page size, otherwise the syscall will fail in NaCl
+ 	size = (size + NACL_MAP_PAGESIZE - 1) & ~(NACL_MAP_PAGESIZE - 1);
+ 
++#ifdef __ANDROID__
++	Sys::OSHandle handle = ASharedMemory_create("daemon_ipc", size);
++	if (!Sys::IsValidHandle(handle)) {
++		Sys::Drop("IPC: Failed to create Android shared memory object of size %zu: %s", size, strerror(errno));
++	}
++#else
+ 	Sys::OSHandle handle = NaClCreateMemoryObject(size, 0);
+ 	if (!Sys::IsValidHandle(handle)) {
+ 		char error[256];
+ 		NaClGetLastErrorString(error, sizeof(error));
+ 		Sys::Drop("IPC: Failed to create shared memory object of size %zu: %s", size, error);
+ 	}
++#endif
+ 
+ 	SharedMemory out;
+ 	out.handle = handle;
+diff --git a/src/common/System.cpp b/src/common/System.cpp
+index 9a979b4..e08e72c 100644
+--- a/src/common/System.cpp
++++ b/src/common/System.cpp
+@@ -362,6 +362,11 @@ void SetupCrashHandler()
+     nacl_minidump_register_crash_handler();
+     nacl_minidump_set_callback(CrashHandler);
+ }
++#elif defined(__ANDROID__)
++void SetupCrashHandler()
++{
++	// On Android, let ART / tombstone / debuggerd handle fatal signals.
++}
+ #else
+ NORETURN static void CrashHandler(int sig)
+ {
+@@ -481,7 +486,7 @@ void GenRandomBytes(void* dest, size_t size)
+ 	size_t bytes_written;
+ 	if (nacl_secure_random(dest, size, &bytes_written) != 0 || bytes_written != size)
+ 		Sys::Error("nacl_secure_random failed");
+-#elif defined(__linux__)
++#elif defined(__linux__) && !defined(__ANDROID__)
+ 	ssize_t ret = getrandom(dest, size, GRND_NONBLOCK);
+ 	if (ret == -1)
+ 	{
+diff --git a/src/engine/client/cl_cgame.cpp b/src/engine/client/cl_cgame.cpp
+index 9e4d12d..500ae31 100644
+--- a/src/engine/client/cl_cgame.cpp
++++ b/src/engine/client/cl_cgame.cpp
+@@ -43,6 +43,10 @@ Maryland 20850 USA.
+ #include "mumblelink/libmumblelink.h"
+ #endif
+ 
++#ifdef __ANDROID__
++#include "sys/ad_bridge_android.h"
++#endif
++
+ #include "qcommon/crypto.h"
+ #include "qcommon/sys.h"
+ 
+@@ -132,6 +136,17 @@ void CL_ConfigstringModified( Cmd::Args& csCmd )
+ 		// parse serverId and other cvars
+ 		CL_SystemInfoChanged();
+ 	}
++#ifdef __ANDROID__
++	// CS_INTERMISSION = RESERVED_CONFIGSTRINGS + 18 (= 20 in src/shared/bg_public.h)
++	// Safe non-combat transition: match has ended and scoreboard/intermission is active.
++	else if ( index == ( RESERVED_CONFIGSTRINGS + 18 )
++		&& cls.state == connstate_t::CA_ACTIVE
++		&& !clc.demoplaying
++		&& atoi( csCmd.Argv(2).c_str() ) != 0 )
++	{
++		AdBridge_ShowInterstitial();
++	}
++#endif
+ }
+ 
+ /*
+@@ -223,6 +238,10 @@ bool CL_HandleServerCommand(Str::StringRef text, std::string& newText) {
+ 	}
+ 
+ 	if (cmd == "pubkey_decrypt") {
++#ifdef DAEMON_NO_NETTLE
++		Log::Notice("^3RSA pubkey_decrypt unavailable (built without Nettle)");
++		return false;
++#else
+ 		char         buffer[ MAX_STRING_CHARS ] = "pubkey_identify ";
+ 		size_t       msg_len = MAX_STRING_CHARS - 16;
+ 		mpz_t        message;
+@@ -242,6 +261,7 @@ bool CL_HandleServerCommand(Str::StringRef text, std::string& newText) {
+ 
+ 		mpz_clear(message);
+ 		return false;
++#endif
+ 	}
+ 
+ 	return true;
+diff --git a/src/engine/client/cl_main.cpp b/src/engine/client/cl_main.cpp
+index d6c0421..53c7475 100644
+--- a/src/engine/client/cl_main.cpp
++++ b/src/engine/client/cl_main.cpp
+@@ -42,6 +42,9 @@ Maryland 20850 USA.
+ 
+ #include "framework/CommandSystem.h"
+ #include "framework/CvarSystem.h"
++#ifdef __ANDROID__
++#include "sys/ad_bridge_android.h"
++#endif
+ 
+ #if defined(USE_MUMBLE)
+ #include "mumblelink/libmumblelink.h"
+@@ -786,6 +789,10 @@ void CL_Disconnect( bool showMainMenu )
+ 		return;
+ 	}
+ 
++#ifdef __ANDROID__
++	const bool wasActiveMatch = ( cls.state == connstate_t::CA_ACTIVE && !clc.demoplaying );
++#endif
++
+ 	CL_SendDisconnect();
+ 
+ #if defined(USE_MUMBLE)
+@@ -825,6 +832,9 @@ void CL_Disconnect( bool showMainMenu )
+ 
+ 	// show_bug.cgi?id=589
+ 	// don't try a restart if rocket is nullptr, as we might be in the middle of a restart already
++#ifdef __ANDROID__
++	bool returnedToMainMenu = false;
++#endif
+ 	if ( cgvm.IsActive() && cls.state > connstate_t::CA_DISCONNECTED )
+ 	{
+ 		// restart the UI
+@@ -836,6 +846,9 @@ void CL_Disconnect( bool showMainMenu )
+ 		// init the UI
+ 		cgvm.Start();
+ 		cgvm.CGameRocketInit();
++#ifdef __ANDROID__
++		returnedToMainMenu = showMainMenu;
++#endif
+ 	}
+ 	else
+ 	{
+@@ -843,6 +856,15 @@ void CL_Disconnect( bool showMainMenu )
+ 	}
+ 
+ 	CL_OnTeamChanged( 0 );
++
++#ifdef __ANDROID__
++	// Safe non-gameplay transition: player left an active match and returned to main menu.
++	// Respects AdBridge's 3-minute cooldown (won't double-fire after intermission).
++	if ( wasActiveMatch && returnedToMainMenu )
++	{
++		AdBridge_ShowInterstitial();
++	}
++#endif
+ }
+ 
+ /*
+@@ -1313,6 +1335,13 @@ static void CL_GetRSAKeysFileName( char *buffer, size_t size )
+ 	Q_snprintf( buffer, size, "%s", RSAKEY_FILE );
+ }
+ 
++#ifdef DAEMON_NO_NETTLE
++static void CL_LoadRSAKeys()
++{
++	Log::Notice( "RSA keypair disabled (built without Nettle)" );
++}
++static void CL_ClearRSAKeys() {}
++#else
+ static void CL_GenerateRSAKeys( const char *fileName )
+ {
+ 	struct nettle_buffer key_buffer;
+@@ -1406,6 +1435,7 @@ static void CL_ClearRSAKeys()
+ 	rsa_private_key_clear( &private_key );
+ 	rsa_public_key_clear( &public_key );
+ }
++#endif // DAEMON_NO_NETTLE
+ 
+ 
+ /*
+@@ -1630,8 +1660,11 @@ void CL_CheckForResend()
+ 		case connstate_t::CA_CHALLENGING:
+ 		{
+ 			char key[ RSA_STRING_LENGTH ];
+-
++#ifdef DAEMON_NO_NETTLE
++			key[0] = '\0';
++#else
+ 			mpz_get_str( key, 16, public_key.n);
++#endif
+ 			// sending back the challenge
+ 			port = Cvar_VariableValue( "net_qport" );
+ 
+diff --git a/src/engine/client/dl_main.cpp b/src/engine/client/dl_main.cpp
+index 0044c64..f9d61b5 100644
+--- a/src/engine/client/dl_main.cpp
++++ b/src/engine/client/dl_main.cpp
+@@ -39,8 +39,6 @@ Maryland 20850 USA.
+ 
+ #include "common/Common.h"
+ 
+-#include <curl/curl.h>
+-
+ #include "common/FileSystem.h"
+ #include "qcommon/q_shared.h"
+ #include "qcommon/qcommon.h"
+@@ -48,6 +46,159 @@ Maryland 20850 USA.
+ extern Log::Logger downloadLogger; // cl_download.cpp
+ extern Cvar::Cvar<int> cl_downloadCount; // cl_download.cpp
+ 
++#if defined(DAEMON_NO_CURL) && defined(__ANDROID__)
++#include <SDL3/SDL.h>
++#include <jni.h>
++#include <atomic>
++
++namespace {
++// 0 = idle, 1 = running, 2 = done, 3 = failed
++std::atomic<int> g_androidDlState{ 0 };
++std::atomic<int64_t> g_androidDlBytes{ 0 };
++std::atomic<int64_t> g_androidDlTotal{ 0 };
++
++void AndroidCancelDownload()
++{
++	JNIEnv* env = static_cast<JNIEnv*>( SDL_GetAndroidJNIEnv() );
++	if ( !env ) return;
++	jclass cls = env->FindClass( "net/unvanquished/android/UnvanquishedActivity" );
++	if ( cls ) {
++		jmethodID mid = env->GetStaticMethodID( cls, "cancelHttpDownload", "()V" );
++		if ( mid ) {
++			env->CallStaticVoidMethod( cls, mid );
++		}
++		env->DeleteLocalRef( cls );
++	}
++	if ( env->ExceptionCheck() ) {
++		env->ExceptionClear();
++	}
++}
++} // namespace
++
++extern "C" JNIEXPORT void JNICALL
++Java_net_unvanquished_android_UnvanquishedActivity_nativeOnDownloadProgress(
++	JNIEnv*, jclass, jlong bytes )
++{
++	g_androidDlBytes.store( static_cast<int64_t>( bytes ) );
++}
++
++extern "C" JNIEXPORT void JNICALL
++Java_net_unvanquished_android_UnvanquishedActivity_nativeOnDownloadSize(
++	JNIEnv*, jclass, jlong totalBytes )
++{
++	g_androidDlTotal.store( static_cast<int64_t>( totalBytes ) );
++}
++
++extern "C" JNIEXPORT void JNICALL
++Java_net_unvanquished_android_UnvanquishedActivity_nativeOnDownloadFinished(
++	JNIEnv*, jclass, jboolean ok )
++{
++	g_androidDlState.store( ok != JNI_FALSE ? 2 : 3 );
++}
++
++void DL_InitDownload() {}
++
++void DL_Shutdown()
++{
++	AndroidCancelDownload();
++	g_androidDlState.store( 0 );
++}
++
++int DL_BeginDownload( const char *localName, const char *remoteName, int basePathLen )
++{
++	AndroidCancelDownload();
++	g_androidDlState.store( 0 );
++	g_androidDlBytes.store( 0 );
++	g_androidDlTotal.store( 0 );
++
++	std::string urlDir = remoteName ? remoteName : "";
++	if ( !localName || basePathLen < 2 || static_cast<size_t>( basePathLen ) + 1 >= urlDir.size() || urlDir[basePathLen - 1] != '/' ) {
++		downloadLogger.Notice( "Bad download base path specification" );
++		return 0;
++	}
++	urlDir = urlDir.substr( 0, basePathLen );
++	std::string pakserverUrl = urlDir + "PAKSERVER";
++	std::string destPath = FS::Path::Build( FS::GetHomePath(), localName );
++	std::string referer = Str::Format( "%s%s", URI_SCHEME, Cvar::GetValue( "cl_currentServerIP" ) );
++
++	JNIEnv* env = static_cast<JNIEnv*>( SDL_GetAndroidJNIEnv() );
++	if ( !env ) {
++		downloadLogger.Warn( "Android download failed: no JNIEnv" );
++		return 0;
++	}
++	jclass cls = env->FindClass( "net/unvanquished/android/UnvanquishedActivity" );
++	if ( !cls ) {
++		if ( env->ExceptionCheck() ) env->ExceptionClear();
++		return 0;
++	}
++	jmethodID mid = env->GetStaticMethodID(
++		cls, "startHttpDownload",
++		"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V" );
++	if ( !mid ) {
++		env->DeleteLocalRef( cls );
++		if ( env->ExceptionCheck() ) env->ExceptionClear();
++		return 0;
++	}
++
++	g_androidDlState.store( 1 );
++	Cvar_Set( "cl_downloadName", remoteName );
++	cl_downloadCount.Set( 0 );
++
++	jstring jPak = env->NewStringUTF( pakserverUrl.c_str() );
++	jstring jUrl = env->NewStringUTF( remoteName );
++	jstring jDst = env->NewStringUTF( destPath.c_str() );
++	jstring jRef = env->NewStringUTF( referer.c_str() );
++	env->CallStaticVoidMethod( cls, mid, jPak, jUrl, jDst, jRef );
++	env->DeleteLocalRef( jPak );
++	env->DeleteLocalRef( jUrl );
++	env->DeleteLocalRef( jDst );
++	env->DeleteLocalRef( jRef );
++	env->DeleteLocalRef( cls );
++	if ( env->ExceptionCheck() ) {
++		env->ExceptionClear();
++		g_androidDlState.store( 3 );
++		return 0;
++	}
++
++	downloadLogger.Notice( "Android HTTP download started: %s -> %s", remoteName, destPath );
++	return 1;
++}
++
++dlStatus_t DL_DownloadLoop()
++{
++	int state = g_androidDlState.load();
++	int64_t bytes = g_androidDlBytes.load();
++	int64_t total = g_androidDlTotal.load();
++	if ( bytes > 0 ) {
++		cl_downloadCount.Set( static_cast<int>( bytes ) );
++	}
++	if ( total > 0 && Cvar::GetValue( "cl_downloadSize" ) == "0" ) {
++		Cvar_SetValue( "cl_downloadSize", static_cast<int>( total ) );
++	}
++	if ( state == 1 ) {
++		return dlStatus_t::DL_CONTINUE;
++	}
++	if ( state == 2 ) {
++		g_androidDlState.store( 0 );
++		return dlStatus_t::DL_DONE;
++	}
++	g_androidDlState.store( 0 );
++	return dlStatus_t::DL_FAILED;
++}
++#elif defined(DAEMON_NO_CURL)
++void DL_InitDownload() {}
++void DL_Shutdown() {}
++int DL_BeginDownload( const char*, const char*, int ) {
++	downloadLogger.Warn( "HTTP downloads disabled (built without libcurl)" );
++	return 0;
++}
++dlStatus_t DL_DownloadLoop() {
++	return dlStatus_t::DL_FAILED;
++}
++#else
++
++#include <curl/curl.h>
++
+ namespace {
+ 
+ class CurlDownload {
+@@ -381,3 +532,5 @@ dlStatus_t DL_DownloadLoop()
+ 
+ 	return status;
+ }
++
++#endif // DAEMON_NO_CURL
+diff --git a/src/engine/framework/Crypto.cpp b/src/engine/framework/Crypto.cpp
+index 3537b91..40c985c 100644
+--- a/src/engine/framework/Crypto.cpp
++++ b/src/engine/framework/Crypto.cpp
+@@ -34,10 +34,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ // Include before other Nettle stuff to disable some warnings in headers
+ #include "qcommon/crypto.h"
+ 
++#ifndef DAEMON_NO_NETTLE
+ #include <nettle/base64.h>
+ #include <nettle/md5.h>
+ #include <nettle/sha2.h>
+ #include <nettle/version.h>
++#endif
+ 
+ namespace Crypto {
+ 
+@@ -50,9 +52,6 @@ Data RandomData( std::size_t bytes )
+ 
+ namespace Encoding {
+ 
+-/*
+- * Translates binary data into a hexadecimal string
+- */
+ Data HexEncode( const Data& input )
+ {
+     Data output;
+@@ -65,13 +64,6 @@ Data HexEncode( const Data& input )
+     return output;
+ }
+ 
+-/*
+- * Translates a hexadecimal string into binary data
+- * PRE: input is a valid hexadecimal string
+- * POST: output contains the decoded string
+- * Returns true on success
+- * Note: If the decoding fails, output is unchanged
+- */
+ bool HexDecode( const Data& input, Data& output )
+ {
+     if ( input.size() % 2 )
+@@ -95,9 +87,65 @@ bool HexDecode( const Data& input, Data& output )
+     return true;
+ }
+ 
+-/*
+- * Translates binary data into a base64 encoded string
+- */
++#ifdef DAEMON_NO_NETTLE
++Data Base64Encode( const Data& input )
++{
++    static constexpr char kTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
++    Data output;
++    output.reserve( ( ( input.size() + 2 ) / 3 ) * 4 );
++    std::size_t i = 0;
++    while ( i + 2 < input.size() )
++    {
++        uint32_t v = ( uint32_t( input[i] ) << 16 ) | ( uint32_t( input[i + 1] ) << 8 ) | uint32_t( input[i + 2] );
++        output.push_back( kTable[( v >> 18 ) & 0x3F] );
++        output.push_back( kTable[( v >> 12 ) & 0x3F] );
++        output.push_back( kTable[( v >> 6 ) & 0x3F] );
++        output.push_back( kTable[v & 0x3F] );
++        i += 3;
++    }
++    if ( i < input.size() )
++    {
++        uint32_t v = uint32_t( input[i] ) << 16;
++        if ( i + 1 < input.size() ) v |= uint32_t( input[i + 1] ) << 8;
++        output.push_back( kTable[( v >> 18 ) & 0x3F] );
++        output.push_back( kTable[( v >> 12 ) & 0x3F] );
++        output.push_back( ( i + 1 < input.size() ) ? kTable[( v >> 6 ) & 0x3F] : '=' );
++        output.push_back( '=' );
++    }
++    return output;
++}
++
++bool Base64Decode( const Data& input, Data& output )
++{
++    auto val = []( unsigned char c ) -> int {
++        if ( c >= 'A' && c <= 'Z' ) return c - 'A';
++        if ( c >= 'a' && c <= 'z' ) return c - 'a' + 26;
++        if ( c >= '0' && c <= '9' ) return c - '0' + 52;
++        if ( c == '+' ) return 62;
++        if ( c == '/' ) return 63;
++        return -1;
++    };
++    Data temp;
++    temp.reserve( ( input.size() * 3 ) / 4 );
++    uint32_t buf = 0;
++    int bits = 0;
++    for ( unsigned char c : input )
++    {
++        if ( c == '=' || c == ' ' || c == '\n' || c == '\r' || c == '\t' ) continue;
++        int v = val( c );
++        if ( v < 0 ) return false;
++        buf = ( buf << 6 ) | uint32_t( v );
++        bits += 6;
++        if ( bits >= 8 )
++        {
++            bits -= 8;
++            temp.push_back( static_cast<unsigned char>( ( buf >> bits ) & 0xFF ) );
++        }
++    }
++    output = std::move( temp );
++    return true;
++}
++#else
+ Data Base64Encode( const Data& input )
+ {
+     base64_encode_ctx ctx;
+@@ -113,13 +161,6 @@ Data Base64Encode( const Data& input )
+     return output;
+ }
+ 
+-/*
+- * Translates a base64 encoded string into binary data
+- * PRE: input is a valid Base64 string
+- * POST: output contains the decoded string
+- * Returns true on success
+- * Note: If the decoding fails, output is unchanged
+- */
+ bool Base64Decode( const Data& input, Data& output )
+ {
+     base64_decode_ctx ctx;
+@@ -143,13 +184,86 @@ bool Base64Decode( const Data& input, Data& output )
+     output = temp;
+     return true;
+ }
+-
++#endif
+ 
+ } // namespace Encoding
+ 
+ 
+ namespace Hash {
+ 
++#ifdef DAEMON_NO_NETTLE
++Data Sha256( const Data& input )
++{
++    static constexpr uint32_t k[64] = {
++        0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
++        0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
++        0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
++        0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
++        0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
++        0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
++        0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
++        0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
++    };
++    auto rotr = []( uint32_t x, uint32_t n ) { return ( x >> n ) | ( x << ( 32 - n ) ); };
++    uint32_t h[8] = {
++        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
++        0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
++    };
++    Data msg = input;
++    uint64_t bitLen = uint64_t( input.size() ) * 8;
++    msg.push_back( 0x80 );
++    while ( ( msg.size() % 64 ) != 56 ) msg.push_back( 0x00 );
++    for ( int i = 7; i >= 0; --i ) msg.push_back( static_cast<unsigned char>( ( bitLen >> ( i * 8 ) ) & 0xFF ) );
++
++    for ( std::size_t off = 0; off < msg.size(); off += 64 )
++    {
++        uint32_t w[64];
++        for ( int i = 0; i < 16; ++i )
++        {
++            w[i] = ( uint32_t( msg[off + i*4] ) << 24 ) | ( uint32_t( msg[off + i*4 + 1] ) << 16 ) |
++                   ( uint32_t( msg[off + i*4 + 2] ) << 8 ) | uint32_t( msg[off + i*4 + 3] );
++        }
++        for ( int i = 16; i < 64; ++i )
++        {
++            uint32_t s0 = rotr( w[i-15], 7 ) ^ rotr( w[i-15], 18 ) ^ ( w[i-15] >> 3 );
++            uint32_t s1 = rotr( w[i-2], 17 ) ^ rotr( w[i-2], 19 ) ^ ( w[i-2] >> 10 );
++            w[i] = w[i-16] + s0 + w[i-7] + s1;
++        }
++        uint32_t a=h[0], b=h[1], c=h[2], d=h[3], e=h[4], f=h[5], g=h[6], hh=h[7];
++        for ( int i = 0; i < 64; ++i )
++        {
++            uint32_t S1 = rotr( e, 6 ) ^ rotr( e, 11 ) ^ rotr( e, 25 );
++            uint32_t ch = ( e & f ) ^ ( ( ~e ) & g );
++            uint32_t t1 = hh + S1 + ch + k[i] + w[i];
++            uint32_t S0 = rotr( a, 2 ) ^ rotr( a, 13 ) ^ rotr( a, 22 );
++            uint32_t maj = ( a & b ) ^ ( a & c ) ^ ( b & c );
++            uint32_t t2 = S0 + maj;
++            hh = g; g = f; f = e; e = d + t1;
++            d = c; c = b; b = a; a = t1 + t2;
++        }
++        h[0]+=a; h[1]+=b; h[2]+=c; h[3]+=d; h[4]+=e; h[5]+=f; h[6]+=g; h[7]+=hh;
++    }
++    Data output( 32 );
++    for ( int i = 0; i < 8; ++i )
++    {
++        output[i*4]     = ( h[i] >> 24 ) & 0xFF;
++        output[i*4 + 1] = ( h[i] >> 16 ) & 0xFF;
++        output[i*4 + 2] = ( h[i] >> 8 ) & 0xFF;
++        output[i*4 + 3] = h[i] & 0xFF;
++    }
++    return output;
++}
++
++Data Md5( const Data& input )
++{
++    char hex[33] = {};
++    Com_MD5Buffer( reinterpret_cast<const char*>( input.data() ), input.size(), hex, sizeof( hex ) );
++    Data hexData( hex, hex + 32 );
++    Data output;
++    Encoding::HexDecode( hexData, output );
++    return output;
++}
++#else
+ Data Sha256( const Data& input )
+ {
+     sha256_ctx ctx;
+@@ -177,27 +291,20 @@ Data Md5( const Data& input )
+ #endif  // NETTLE_VERSION_MAJOR < 4
+     return output;
+ }
+-
++#endif
+ 
+ } // namespace Hash
+ 
+-/*
+- * Adds PKCS#7 padding to the data
+- */
+ void AddPadding( Data& target, std::size_t block_size )
+ {
+     auto pad = block_size - target.size() % block_size;
+     target.resize( target.size() + pad, pad );
+ }
+ 
+-/*
+- * Encrypts using the AES256 algorthim
+- * PRE: Key is 256-bit (32 octects) long
+- * POST: output contains the encrypted data
+- * Notes: plain_text will be padded using the PKCS#7 algorthm,
+- *        if the decoding fails, output is unchanged
+- * Returns true on success
+- */
++#ifdef DAEMON_NO_NETTLE
++bool Aes256Encrypt( Data, const Data&, Data& ) { return false; }
++bool Aes256Decrypt( Data, const Data&, Data& ) { return false; }
++#else
+ bool Aes256Encrypt( Data plain_text, const Data& key, Data& output )
+ {
+     if ( key.size() != AES256_KEY_SIZE )
+@@ -213,14 +320,6 @@ bool Aes256Encrypt( Data plain_text, const Data& key, Data& output )
+     return true;
+ }
+ 
+-/*
+- * Encrypts using the AES256 algorthim
+- * PRE: Key is 256-bit (32 octects) long,
+- *      cypher_text.size() is an integer multiple of the AES block size
+- * POST: output contains the decrypted data
+- * Note: If the decoding fails, output is unchanged
+- * Returns true on success
+- */
+ bool Aes256Decrypt( Data cypher_text, const Data& key, Data& output )
+ {
+     if ( key.size() != AES256_KEY_SIZE || cypher_text.size() % AES_BLOCK_SIZE )
+@@ -242,5 +341,6 @@ bool Aes256Decrypt( Data cypher_text, const Data& key, Data& output )
+ 
+     return true;
+ }
++#endif
+ 
+ } // namespace Crypto
+diff --git a/src/engine/framework/System.cpp b/src/engine/framework/System.cpp
+index 81817e4..bd4f179 100644
+--- a/src/engine/framework/System.cpp
++++ b/src/engine/framework/System.cpp
+@@ -45,6 +45,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ #include <SDL3/SDL.h>
+ #include <SDL3/SDL_main.h>
+ #else
++#ifdef __ANDROID__
++#include <SDL3/SDL.h>
++#include <SDL3/SDL_main.h>
++#include <android/log.h>
++#endif
+ #include <unistd.h>
+ #include <signal.h>
+ #include <fcntl.h>
+@@ -864,6 +869,9 @@ static void Init(int argc, char** argv)
+ #ifdef _WIN32
+ 	// Don't let SDL set the timer resolution. We do that manually in Sys::Sleep.
+ 	SDL_SetHint(SDL_HINT_TIMER_RESOLUTION, "0");
++#elif defined(__ANDROID__)
++	// Android handles app lifecycle via SDL3/JNI; skip POSIX signal thread.
++	setlocale(LC_CTYPE, "C.UTF-8");
+ #else
+ 	// Translate non-fatal signals to a quit command
+ 	Sys::StartSignalThread();
+@@ -909,6 +917,7 @@ static void Init(int argc, char** argv)
+ 	EarlyCvar("fs_legacypaks", cmdlineArgs);
+ 	FS::Initialize(cmdlineArgs.homePath, cmdlineArgs.libPath, cmdlineArgs.pakPaths);
+ 
++#ifndef __ANDROID__
+ 	// Look for an existing instance of the engine running on the same homepath.
+ 	// If there is one, forward any +commands to it and exit.
+ 	singletonSocketPath = GetSingletonSocketPath();
+@@ -937,6 +946,7 @@ static void Init(int argc, char** argv)
+ 
+ 	// Create the singleton socket
+ 	CreateSingletonSocket();
++#endif
+ 
+ 	// At this point we can safely open the log file since there are no existing
+ 	// instances running on this homepath.
+@@ -949,12 +959,14 @@ static void Init(int argc, char** argv)
+ 		BreakpadInit();
+ 	}
+ 
++#ifndef __ANDROID__
+ 	// Start a thread which reads commands from the singleton socket
+ 	try {
+ 		std::thread(ReadSingletonSocket).detach();
+ 	} catch (std::system_error& err) {
+ 		Sys::Error("Could not create singleton socket thread: %s", err.what());
+ 	}
++#endif
+ 
+ 	// Load the base paks
+ 	// TODO: cvar names and FS_* stuff needs to be properly integrated
+@@ -991,9 +1003,13 @@ static void Init(int argc, char** argv)
+ __declspec(dllexport) void DummyPreventingLinkerFromBreakingASLR() {}
+ #endif
+ 
+-// Program entry point. On Windows, main is #defined to SDL_main which is invoked by SDLmain.
++// Program entry point. On Windows and Android, main is #defined to SDL_main which is invoked by SDLmain.
+ // This is why ALIGN_STACK_FOR_MINGW is needed (normally gcc would generate alignment code in main()).
++#ifdef __ANDROID__
++extern "C" __attribute__((visibility("default"))) int main(int argc, char** argv)
++#else
+ ALIGN_STACK_FOR_MINGW int main(int argc, char** argv)
++#endif
+ {
+ 	// Initialize the engine. Any errors here are fatal.
+ 	try {
+diff --git a/src/engine/framework/VirtualMachine.cpp b/src/engine/framework/VirtualMachine.cpp
+index 0ade12a..1d63de1 100644
+--- a/src/engine/framework/VirtualMachine.cpp
++++ b/src/engine/framework/VirtualMachine.cpp
+@@ -318,6 +318,13 @@ static std::pair<Sys::OSHandle, IPC::Socket> InternalLoadModule(std::pair<IPC::S
+ 	CloseHandle(processInfo.hProcess);
+ 
+ 	return std::make_pair(job, std::move(pair.first));
++#elif defined(__ANDROID__)
++	Q_UNUSED(pair);
++	Q_UNUSED(args);
++	Q_UNUSED(reserve_mem);
++	Q_UNUSED(stderrRedirect);
++	Q_UNUSED(inheritEnvironment);
++	Sys::Drop("VM: Subprocess VMs are unsupported on Android; use TYPE_NATIVE_DLL (vm.*.type 3)");
+ #else
+ 	Q_UNUSED(reserve_mem);
+ 
+@@ -669,7 +676,11 @@ static std::pair<Sys::OSHandle, IPC::Socket> CreateNativeVM(std::pair<IPC::Socke
+ }
+ 
+ static IPC::Socket CreateInProcessNativeVM(std::pair<IPC::Socket, IPC::Socket> pair, Str::StringRef name, VM::VMBase::InProcessInfo& inProcess) {
++#ifdef __ANDROID__
++	std::string filename = FS::Path::Build(FS::GetLibPath(), "lib" + name + "-native-dll" + DLL_EXT);
++#else
+ 	std::string filename = FS::Path::Build(FS::GetLibPath(), name + "-native-dll" + DLL_EXT);
++#endif
+ 
+ 	Log::Notice("Loading VM module %s...", filename.c_str());
+ 
+diff --git a/src/engine/framework/VirtualMachine.h b/src/engine/framework/VirtualMachine.h
+index ddc06ea..e0a4d07 100644
+--- a/src/engine/framework/VirtualMachine.h
++++ b/src/engine/framework/VirtualMachine.h
+@@ -92,11 +92,17 @@ enum vmType_t {
+ };
+ 
+ 
++#ifdef __ANDROID__
++	static constexpr vmType_t DEFAULT_VM_TYPE = TYPE_NATIVE_DLL;
++#else
++	static constexpr vmType_t DEFAULT_VM_TYPE = TYPE_NACL;
++#endif
++
+ struct VMParams {
+ 	VMParams(std::string name, int vmTypeFlags)
+ 		: logSyscalls("vm." + name + ".logSyscalls", "dump all the syscalls in the " + name + ".syscallLog file", Cvar::NONE, false),
+ 		  vmType("vm." + name + ".type", "how the vm should be loaded for " + name, vmTypeFlags,
+-		         Util::ordinal(vmType_t::TYPE_NACL), 0, Util::ordinal(vmType_t::TYPE_END) - 1),
++		         Util::ordinal(DEFAULT_VM_TYPE), 0, Util::ordinal(vmType_t::TYPE_END) - 1),
+ 		  debug("vm." + name + ".debug", "run a gdbserver on localhost:4014 to debug the VM", Cvar::NONE, false),
+ 		  debugLoader("vm." + name + ".debugLoader", "make nacl_loader dump information to " + name + "-nacl_loader.log", Cvar::NONE, 1, 0, 5) {
+ 	}
+@@ -111,7 +117,7 @@ struct VMParams {
+ class VMBase {
+ public:
+ 	VMBase(std::string name_, int vmTypeCvarFlags)
+-		: processHandle(Sys::INVALID_HANDLE), name(name_), type(TYPE_NACL), params(name_, vmTypeCvarFlags) {}
++		: processHandle(Sys::INVALID_HANDLE), name(name_), type(DEFAULT_VM_TYPE), params(name_, vmTypeCvarFlags) {}
+ 
+ 	// Create the VM for the named module. This will automatically free any existing VM.
+ 	void Create();
+diff --git a/src/engine/qcommon/crypto.h b/src/engine/qcommon/crypto.h
+index b212879..d29a97a 100644
+--- a/src/engine/qcommon/crypto.h
++++ b/src/engine/qcommon/crypto.h
+@@ -27,6 +27,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ #include "q_shared.h"
+ #include "qcommon.h"
+ 
++#ifdef DAEMON_NO_NETTLE
++struct rsa_public_key { int dummy = 0; };
++struct rsa_private_key { int dummy = 0; };
++#else
+ // The Nettle headers include the GMP header, so this include this first to cancel the warning
+ #if defined(_MSC_VER)
+ #pragma warning(push)
+@@ -48,6 +52,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ #if defined(__GNUC__) && !defined(__clang__)
+ #   pragma GCC diagnostic pop
+ #endif
++#endif // DAEMON_NO_NETTLE
+ 
+ // Random function used for key generation and encryption
+ void     qnettle_random( void *ctx, size_t length, uint8_t *dst );
+diff --git a/src/engine/renderer/GLHeaders.h b/src/engine/renderer/GLHeaders.h
+new file mode 100644
+index 0000000..2266303
+--- /dev/null
++++ b/src/engine/renderer/GLHeaders.h
+@@ -0,0 +1,471 @@
++/*
++===========================================================================
++Daemon BSD Source Code
++Android OpenGL ES 3.2 Compatibility Header
++===========================================================================
++*/
++#ifndef DAEMON_RENDERER_GLHEADERS_H_
++#define DAEMON_RENDERER_GLHEADERS_H_
++
++#ifdef DAEMON_GLES
++
++#include <GLES3/gl32.h>
++#include <GLES2/gl2ext.h>
++
++// Desktop GL type aliases not in GLES 3.2 headers
++using GLdouble = double;
++using GLclampd = double;
++
++// Anisotropy
++#ifndef GL_TEXTURE_MAX_ANISOTROPY_EXT
++#define GL_TEXTURE_MAX_ANISOTROPY_EXT 0x84FE
++#endif
++#ifndef GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT
++#define GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT 0x84FF
++#endif
++
++// S3TC / RGTC / BPTC compressed texture constants (used for detection + CPU bcdec fallback)
++#ifndef GL_COMPRESSED_RGB
++#define GL_COMPRESSED_RGB 0x84ED
++#endif
++#ifndef GL_COMPRESSED_RGBA
++#define GL_COMPRESSED_RGBA 0x84EE
++#endif
++#ifndef GL_COMPRESSED_SRGB
++#define GL_COMPRESSED_SRGB 0x8C48
++#endif
++#ifndef GL_COMPRESSED_SRGB_ALPHA
++#define GL_COMPRESSED_SRGB_ALPHA 0x8C49
++#endif
++#ifndef GL_COMPRESSED_RGB_S3TC_DXT1_EXT
++#define GL_COMPRESSED_RGB_S3TC_DXT1_EXT 0x83F0
++#endif
++#ifndef GL_COMPRESSED_RGBA_S3TC_DXT1_EXT
++#define GL_COMPRESSED_RGBA_S3TC_DXT1_EXT 0x83F1
++#endif
++#ifndef GL_COMPRESSED_RGBA_S3TC_DXT3_EXT
++#define GL_COMPRESSED_RGBA_S3TC_DXT3_EXT 0x83F2
++#endif
++#ifndef GL_COMPRESSED_RGBA_S3TC_DXT5_EXT
++#define GL_COMPRESSED_RGBA_S3TC_DXT5_EXT 0x83F3
++#endif
++#ifndef GL_COMPRESSED_SRGB_S3TC_DXT1_EXT
++#define GL_COMPRESSED_SRGB_S3TC_DXT1_EXT 0x8C4C
++#endif
++#ifndef GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT1_EXT
++#define GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT1_EXT 0x8C4D
++#endif
++#ifndef GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT3_EXT
++#define GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT3_EXT 0x8C4E
++#endif
++#ifndef GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EXT
++#define GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EXT 0x8C4F
++#endif
++#ifndef GL_COMPRESSED_RED_RGTC1
++#define GL_COMPRESSED_RED_RGTC1 0x8DBB
++#endif
++#ifndef GL_COMPRESSED_SIGNED_RED_RGTC1
++#define GL_COMPRESSED_SIGNED_RED_RGTC1 0x8DBC
++#endif
++#ifndef GL_COMPRESSED_RG_RGTC2
++#define GL_COMPRESSED_RG_RGTC2 0x8DBD
++#endif
++#ifndef GL_COMPRESSED_SIGNED_RG_RGTC2
++#define GL_COMPRESSED_SIGNED_RG_RGTC2 0x8DBE
++#endif
++#ifndef GL_COMPRESSED_RGB_BPTC_UNSIGNED_FLOAT_ARB
++#define GL_COMPRESSED_RGB_BPTC_UNSIGNED_FLOAT_ARB 0x8E8F
++#endif
++#ifndef GL_COMPRESSED_RGB_BPTC_SIGNED_FLOAT_ARB
++#define GL_COMPRESSED_RGB_BPTC_SIGNED_FLOAT_ARB 0x8E8E
++#endif
++#ifndef GL_COMPRESSED_RGBA_BPTC_UNORM_ARB
++#define GL_COMPRESSED_RGBA_BPTC_UNORM_ARB 0x8E8C
++#endif
++#ifndef GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM_ARB
++#define GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM_ARB 0x8E8D
++#endif
++
++// Legacy/desktop internal formats referenced in switch tables (tr_image_ktx / tr_image / GL_ToSRGB)
++#ifndef GL_TEXTURE_1D
++#define GL_TEXTURE_1D 0x0DE0
++#endif
++#ifndef GL_BGRA
++#define GL_BGRA 0x80E1
++#endif
++#ifndef GL_BGR
++#define GL_BGR 0x80E0
++#endif
++#ifndef GL_R3_G3_B2
++#define GL_R3_G3_B2 0x2A10
++#endif
++#ifndef GL_RGB4
++#define GL_RGB4 0x804F
++#endif
++#ifndef GL_RGB5
++#define GL_RGB5 0x8050
++#endif
++#ifndef GL_RGB10
++#define GL_RGB10 0x8052
++#endif
++#ifndef GL_RGB12
++#define GL_RGB12 0x8053
++#endif
++#ifndef GL_RGB16
++#define GL_RGB16 0x8054
++#endif
++#ifndef GL_RGBA2
++#define GL_RGBA2 0x8055
++#endif
++#ifndef GL_RGBA12
++#define GL_RGBA12 0x805A
++#endif
++#ifndef GL_RGBA16
++#define GL_RGBA16 0x805B
++#endif
++#ifndef GL_R16
++#define GL_R16 0x822A
++#endif
++#ifndef GL_RG16
++#define GL_RG16 0x822C
++#endif
++#ifndef GL_R16_SNORM
++#define GL_R16_SNORM 0x8F98
++#endif
++#ifndef GL_RG16_SNORM
++#define GL_RG16_SNORM 0x8F99
++#endif
++#ifndef GL_RGB16_SNORM
++#define GL_RGB16_SNORM 0x8F9A
++#endif
++#ifndef GL_RGBA16_SNORM
++#define GL_RGBA16_SNORM 0x8F9B
++#endif
++#ifndef GL_ALPHA4
++#define GL_ALPHA4 0x803B
++#endif
++#ifndef GL_ALPHA8
++#define GL_ALPHA8 0x803C
++#endif
++#ifndef GL_ALPHA12
++#define GL_ALPHA12 0x803D
++#endif
++#ifndef GL_ALPHA16
++#define GL_ALPHA16 0x803E
++#endif
++#ifndef GL_ALPHA16F_ARB
++#define GL_ALPHA16F_ARB 0x881C
++#endif
++#ifndef GL_ALPHA32F_ARB
++#define GL_ALPHA32F_ARB 0x8816
++#endif
++#ifndef GL_LUMINANCE4
++#define GL_LUMINANCE4 0x803F
++#endif
++#ifndef GL_LUMINANCE8
++#define GL_LUMINANCE8 0x8040
++#endif
++#ifndef GL_LUMINANCE12
++#define GL_LUMINANCE12 0x8041
++#endif
++#ifndef GL_LUMINANCE16
++#define GL_LUMINANCE16 0x8042
++#endif
++#ifndef GL_LUMINANCE4_ALPHA4
++#define GL_LUMINANCE4_ALPHA4 0x8043
++#endif
++#ifndef GL_LUMINANCE6_ALPHA2
++#define GL_LUMINANCE6_ALPHA2 0x8044
++#endif
++#ifndef GL_LUMINANCE8_ALPHA8
++#define GL_LUMINANCE8_ALPHA8 0x8045
++#endif
++#ifndef GL_LUMINANCE12_ALPHA4
++#define GL_LUMINANCE12_ALPHA4 0x8046
++#endif
++#ifndef GL_LUMINANCE12_ALPHA12
++#define GL_LUMINANCE12_ALPHA12 0x8047
++#endif
++#ifndef GL_LUMINANCE16_ALPHA16
++#define GL_LUMINANCE16_ALPHA16 0x8048
++#endif
++#ifndef GL_LUMINANCE_ALPHA16F_ARB
++#define GL_LUMINANCE_ALPHA16F_ARB 0x881F
++#endif
++#ifndef GL_LUMINANCE_ALPHA32F_ARB
++#define GL_LUMINANCE_ALPHA32F_ARB 0x8819
++#endif
++#ifndef GL_INTENSITY
++#define GL_INTENSITY 0x8049
++#endif
++#ifndef GL_INTENSITY4
++#define GL_INTENSITY4 0x804A
++#endif
++#ifndef GL_INTENSITY8
++#define GL_INTENSITY8 0x804B
++#endif
++#ifndef GL_INTENSITY12
++#define GL_INTENSITY12 0x804C
++#endif
++#ifndef GL_INTENSITY16
++#define GL_INTENSITY16 0x804D
++#endif
++#ifndef GL_SLUMINANCE
++#define GL_SLUMINANCE 0x8C46
++#endif
++#ifndef GL_SLUMINANCE8
++#define GL_SLUMINANCE8 0x8C47
++#endif
++#ifndef GL_SLUMINANCE8_ALPHA8
++#define GL_SLUMINANCE8_ALPHA8 0x8C45
++#endif
++#ifndef GL_SRGB_ALPHA
++#define GL_SRGB_ALPHA 0x8C42
++#endif
++#ifndef GL_DEPTH_COMPONENT32
++#define GL_DEPTH_COMPONENT32 0x81A7
++#endif
++#ifndef GL_UNSIGNED_BYTE_3_3_2
++#define GL_UNSIGNED_BYTE_3_3_2 0x8032
++#endif
++#ifndef GL_UNSIGNED_INT_10_10_10_2
++#define GL_UNSIGNED_INT_10_10_10_2 0x8036
++#endif
++#ifndef GL_UNSIGNED_INT_8_8_8_8_REV
++#define GL_UNSIGNED_INT_8_8_8_8_REV 0x8367
++#endif
++
++// Queries, states, FBO status, buffer flags
++#ifndef GL_SAMPLES_PASSED
++#define GL_SAMPLES_PASSED GL_ANY_SAMPLES_PASSED
++#endif
++#ifndef GL_QUADS
++#define GL_QUADS 0x0007
++#endif
++#ifndef GL_LINE
++#define GL_LINE 0x1B01
++#endif
++#ifndef GL_FILL
++#define GL_FILL 0x1B02
++#endif
++#ifndef GL_POINT
++#define GL_POINT 0x1B00
++#endif
++#ifndef GL_POINT_SPRITE
++#define GL_POINT_SPRITE 0x8861
++#endif
++#ifndef GL_PROGRAM_POINT_SIZE
++#define GL_PROGRAM_POINT_SIZE 0x8642
++#endif
++#ifndef GL_TEXTURE_LOD_BIAS
++#define GL_TEXTURE_LOD_BIAS 0x8501
++#endif
++#ifndef GL_TEXTURE_COMPRESSED_IMAGE_SIZE
++#define GL_TEXTURE_COMPRESSED_IMAGE_SIZE 0x86A0
++#endif
++#ifndef GL_TEXTURE_INTERNAL_FORMAT
++#define GL_TEXTURE_INTERNAL_FORMAT 0x1003
++#endif
++#ifndef GL_CLIENT_STORAGE_BIT
++#define GL_CLIENT_STORAGE_BIT 0x0200
++#endif
++#ifndef GL_DYNAMIC_STORAGE_BIT
++#define GL_DYNAMIC_STORAGE_BIT 0x0100
++#endif
++#ifndef GL_MAP_PERSISTENT_BIT
++#define GL_MAP_PERSISTENT_BIT 0x0040
++#endif
++#ifndef GL_MAP_COHERENT_BIT
++#define GL_MAP_COHERENT_BIT 0x0080
++#endif
++#ifndef GL_QUERY_BUFFER_BARRIER_BIT
++#define GL_QUERY_BUFFER_BARRIER_BIT 0x00008000
++#endif
++#ifndef GL_CLIENT_MAPPED_BUFFER_BARRIER_BIT
++#define GL_CLIENT_MAPPED_BUFFER_BARRIER_BIT 0x00004000
++#endif
++#ifndef GL_PARAMETER_BUFFER_ARB
++#define GL_PARAMETER_BUFFER_ARB 0x80EE
++#endif
++#ifndef GL_READ_ONLY
++#define GL_READ_ONLY 0x88B8
++#endif
++#ifndef GL_WRITE_ONLY
++#define GL_WRITE_ONLY 0x88B9
++#endif
++#ifndef GL_DEPTH_CLAMP
++#define GL_DEPTH_CLAMP 0x864F
++#endif
++#ifndef GL_FRAMEBUFFER_SRGB
++#define GL_FRAMEBUFFER_SRGB 0x8DB9
++#endif
++#ifndef GL_FRAMEBUFFER_INCOMPLETE_DIMENSIONS_EXT
++#define GL_FRAMEBUFFER_INCOMPLETE_DIMENSIONS_EXT 0x8CD9
++#endif
++#ifndef GL_FRAMEBUFFER_INCOMPLETE_FORMATS_EXT
++#define GL_FRAMEBUFFER_INCOMPLETE_FORMATS_EXT 0x8CDA
++#endif
++#ifndef GL_FRAMEBUFFER_INCOMPLETE_DRAW_BUFFER
++#define GL_FRAMEBUFFER_INCOMPLETE_DRAW_BUFFER 0x8CDB
++#endif
++#ifndef GL_FRAMEBUFFER_INCOMPLETE_READ_BUFFER
++#define GL_FRAMEBUFFER_INCOMPLETE_READ_BUFFER 0x8CDC
++#endif
++#ifndef GL_CLIP_DISTANCE0
++#define GL_CLIP_DISTANCE0 0x3000
++#endif
++#ifndef GL_FIRST_VERTEX_CONVENTION
++#define GL_FIRST_VERTEX_CONVENTION 0x8E4D
++#endif
++#ifndef GL_MAX_TEXTURE_COORDS
++#define GL_MAX_TEXTURE_COORDS 0x8871
++#endif
++#ifndef GL_TEXTURE_COMPRESSION_HINT
++#define GL_TEXTURE_COMPRESSION_HINT 0x84EF
++#endif
++#ifndef GL_GENERATE_MIPMAP
++#define GL_GENERATE_MIPMAP 0x8191
++#endif
++#ifndef GL_CLAMP
++#define GL_CLAMP GL_CLAMP_TO_EDGE
++#endif
++#ifndef GL_CLAMP_TO_BORDER
++#define GL_CLAMP_TO_BORDER GL_CLAMP_TO_BORDER_EXT
++#endif
++#ifndef GL_TABLE_TOO_LARGE
++#define GL_TABLE_TOO_LARGE 0x8031
++#endif
++#ifndef GL_TEXTURE_CUBE_MAP_SEAMLESS
++#define GL_TEXTURE_CUBE_MAP_SEAMLESS 0x884F
++#endif
++#ifndef GL_HALF_FLOAT_ARB
++#define GL_HALF_FLOAT_ARB GL_HALF_FLOAT
++#endif
++
++// Vendor memory info queries
++#ifndef GL_GPU_MEMORY_INFO_TOTAL_AVAILABLE_MEMORY_NVX
++#define GL_GPU_MEMORY_INFO_TOTAL_AVAILABLE_MEMORY_NVX 0x9048
++#endif
++#ifndef GL_GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX
++#define GL_GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX 0x9049
++#endif
++#ifndef GL_TEXTURE_FREE_MEMORY_ATI
++#define GL_TEXTURE_FREE_MEMORY_ATI 0x87FC
++#endif
++#ifndef GL_RENDERBUFFER_FREE_MEMORY_ATI
++#define GL_RENDERBUFFER_FREE_MEMORY_ATI 0x87FD
++#endif
++#ifndef GL_VBO_FREE_MEMORY_ATI
++#define GL_VBO_FREE_MEMORY_ATI 0x87FB
++#endif
++
++// Debug output ARB -> core GLES 3.2 aliases
++#ifndef GL_DEBUG_OUTPUT_SYNCHRONOUS_ARB
++#define GL_DEBUG_OUTPUT_SYNCHRONOUS_ARB GL_DEBUG_OUTPUT_SYNCHRONOUS
++#endif
++#ifndef GL_DEBUG_SOURCE_API_ARB
++#define GL_DEBUG_SOURCE_API_ARB GL_DEBUG_SOURCE_API
++#endif
++#ifndef GL_DEBUG_SOURCE_WINDOW_SYSTEM_ARB
++#define GL_DEBUG_SOURCE_WINDOW_SYSTEM_ARB GL_DEBUG_SOURCE_WINDOW_SYSTEM
++#endif
++#ifndef GL_DEBUG_SOURCE_SHADER_COMPILER_ARB
++#define GL_DEBUG_SOURCE_SHADER_COMPILER_ARB GL_DEBUG_SOURCE_SHADER_COMPILER
++#endif
++#ifndef GL_DEBUG_SOURCE_THIRD_PARTY_ARB
++#define GL_DEBUG_SOURCE_THIRD_PARTY_ARB GL_DEBUG_SOURCE_THIRD_PARTY
++#endif
++#ifndef GL_DEBUG_SOURCE_APPLICATION_ARB
++#define GL_DEBUG_SOURCE_APPLICATION_ARB GL_DEBUG_SOURCE_APPLICATION
++#endif
++#ifndef GL_DEBUG_SOURCE_OTHER_ARB
++#define GL_DEBUG_SOURCE_OTHER_ARB GL_DEBUG_SOURCE_OTHER
++#endif
++#ifndef GL_DEBUG_TYPE_ERROR_ARB
++#define GL_DEBUG_TYPE_ERROR_ARB GL_DEBUG_TYPE_ERROR
++#endif
++#ifndef GL_DEBUG_TYPE_DEPRECATED_BEHAVIOR_ARB
++#define GL_DEBUG_TYPE_DEPRECATED_BEHAVIOR_ARB GL_DEBUG_TYPE_DEPRECATED_BEHAVIOR
++#endif
++#ifndef GL_DEBUG_TYPE_UNDEFINED_BEHAVIOR_ARB
++#define GL_DEBUG_TYPE_UNDEFINED_BEHAVIOR_ARB GL_DEBUG_TYPE_UNDEFINED_BEHAVIOR
++#endif
++#ifndef GL_DEBUG_TYPE_PORTABILITY_ARB
++#define GL_DEBUG_TYPE_PORTABILITY_ARB GL_DEBUG_TYPE_PORTABILITY
++#endif
++#ifndef GL_DEBUG_TYPE_PERFORMANCE_ARB
++#define GL_DEBUG_TYPE_PERFORMANCE_ARB GL_DEBUG_TYPE_PERFORMANCE
++#endif
++#ifndef GL_DEBUG_TYPE_MARKER_ARB
++#define GL_DEBUG_TYPE_MARKER_ARB GL_DEBUG_TYPE_MARKER
++#endif
++#ifndef GL_DEBUG_TYPE_OTHER_ARB
++#define GL_DEBUG_TYPE_OTHER_ARB GL_DEBUG_TYPE_OTHER
++#endif
++#ifndef GL_DEBUG_SEVERITY_HIGH_ARB
++#define GL_DEBUG_SEVERITY_HIGH_ARB GL_DEBUG_SEVERITY_HIGH
++#endif
++#ifndef GL_DEBUG_SEVERITY_MEDIUM_ARB
++#define GL_DEBUG_SEVERITY_MEDIUM_ARB GL_DEBUG_SEVERITY_MEDIUM
++#endif
++#ifndef GL_DEBUG_SEVERITY_LOW_ARB
++#define GL_DEBUG_SEVERITY_LOW_ARB GL_DEBUG_SEVERITY_LOW
++#endif
++#ifndef GL_DEBUG_SEVERITY_NOTIFICATION_ARB
++#define GL_DEBUG_SEVERITY_NOTIFICATION_ARB GL_DEBUG_SEVERITY_NOTIFICATION
++#endif
++
++// Active GLES 3.2 function wrappers
++static inline void glDepthRange(GLclampd nearVal, GLclampd farVal) {
++    glDepthRangef(static_cast<GLfloat>(nearVal), static_cast<GLfloat>(farVal));
++}
++static inline void glClearDepth(GLclampd depth) {
++    glClearDepthf(static_cast<GLfloat>(depth));
++}
++static inline void glDrawBuffer(GLenum mode) {
++    GLenum buf = mode;
++    glDrawBuffers(1, &buf);
++}
++static inline void glMultiDrawElements(GLenum mode, const GLsizei* count, GLenum type, const void* const* indices, GLsizei drawcount) {
++    for (GLsizei i = 0; i < drawcount; ++i) {
++        if (count[i] > 0) {
++            glDrawElements(mode, count[i], type, indices[i]);
++        }
++    }
++}
++static inline void glPolygonMode(GLenum, GLenum) {}
++static inline void glPointSize(GLfloat) {}
++static inline void glProvokingVertex(GLenum) {}
++
++// Disabled-at-runtime desktop GL 4.3+ / DSA / Bindless / BufferStorage stubs
++// (guarded by glConfig.directStateAccessAvailable == false, bindlessTexturesAvailable == false,
++//  bufferStorageAvailable == false, materialSystemAvailable == false, textureBarrierAvailable == false)
++static inline void glBufferStorage(GLenum, GLsizeiptr, const void*, GLbitfield) {}
++static inline void glCreateBuffers(GLsizei n, GLuint* buffers) { glGenBuffers(n, buffers); }
++static inline void glNamedBufferData(GLuint, GLsizeiptr, const void*, GLenum) {}
++static inline void glNamedBufferStorage(GLuint, GLsizeiptr, const void*, GLbitfield) {}
++static inline void* glMapNamedBufferRange(GLuint, GLintptr, GLsizeiptr, GLbitfield) { return nullptr; }
++static inline void glFlushMappedNamedBufferRange(GLuint, GLintptr, GLsizeiptr) {}
++static inline GLboolean glUnmapNamedBuffer(GLuint) { return GL_TRUE; }
++static inline void glCopyNamedBufferSubData(GLuint, GLuint, GLintptr, GLintptr, GLsizeiptr) {}
++static inline void glEnableVertexArrayAttrib(GLuint, GLuint) {}
++static inline void glVertexArrayAttribFormat(GLuint, GLuint, GLint, GLenum, GLboolean, GLuint) {}
++static inline void glVertexArrayAttribBinding(GLuint, GLuint, GLuint) {}
++static inline void glVertexArrayVertexBuffer(GLuint, GLuint, GLuint, GLintptr, GLsizei) {}
++static inline void glVertexArrayElementBuffer(GLuint, GLuint) {}
++static inline GLuint64 glGetTextureHandleARB(GLuint) { return 0; }
++static inline GLuint64 glGetTextureSamplerHandleARB(GLuint, GLuint) { return 0; }
++static inline void glMakeTextureHandleResidentARB(GLuint64) {}
++static inline void glMakeTextureHandleNonResidentARB(GLuint64) {}
++static inline GLboolean glIsTextureHandleResidentARB(GLuint64) { return GL_FALSE; }
++static inline void glUniformHandleui64ARB(GLint, GLuint64) {}
++static inline void glTextureBarrier(void) {}
++static inline void glMultiDrawElementsIndirectCountARB(GLenum, GLenum, const void*, GLintptr, GLsizei, GLsizei) {}
++
++#else
++
++#include <GL/glew.h>
++
++#endif // DAEMON_GLES
++
++#endif // DAEMON_RENDERER_GLHEADERS_H_
+diff --git a/src/engine/renderer/GLMemory.h b/src/engine/renderer/GLMemory.h
+index 56d88fe..1045be8 100644
+--- a/src/engine/renderer/GLMemory.h
++++ b/src/engine/renderer/GLMemory.h
+@@ -38,7 +38,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ 
+ #include "common/Common.h"
+ 
+-#include <GL/glew.h>
++#include "GLHeaders.h"
+ 
+ #include "BufferBind.h"
+ #include "GLUtils.h"
+diff --git a/src/engine/renderer/GLUtils.h b/src/engine/renderer/GLUtils.h
+index 47d8608..b5f3cf9 100644
+--- a/src/engine/renderer/GLUtils.h
++++ b/src/engine/renderer/GLUtils.h
+@@ -26,7 +26,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
+ #define GLUTILS_H
+ 
+ #include "common/Common.h"
+-#include "GL/glew.h"
++#include "GLHeaders.h"
+ 
+ #include "engine/RefAPI.h"
+ 
+diff --git a/src/engine/renderer/VBO.h b/src/engine/renderer/VBO.h
+index 32806e7..25f4849 100644
+--- a/src/engine/renderer/VBO.h
++++ b/src/engine/renderer/VBO.h
+@@ -26,7 +26,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
+ #define VBO_H
+ 
+ #include "common/Common.h"
+-#include "GL/glew.h"
++#include "GLHeaders.h"
+ 
+ #include "GLMemory.h"
+ #include "VertexSpecification.h"
+diff --git a/src/engine/renderer/VertexSpecification.h b/src/engine/renderer/VertexSpecification.h
+index ead875f..30507a8 100644
+--- a/src/engine/renderer/VertexSpecification.h
++++ b/src/engine/renderer/VertexSpecification.h
+@@ -26,7 +26,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
+ #define VERTEX_SPECIFICATION_H
+ 
+ #include "common/Common.h"
+-#include "GL/glew.h"
++#include "GLHeaders.h"
+ 
+ enum
+ {
+diff --git a/src/engine/renderer/gl_shader.cpp b/src/engine/renderer/gl_shader.cpp
+index 636ddf4..7324ed2 100644
+--- a/src/engine/renderer/gl_shader.cpp
++++ b/src/engine/renderer/gl_shader.cpp
+@@ -464,9 +464,13 @@ static void addExtension( std::string& str, bool available, int minGlslVersion,
+ 		return;
+ 	}
+ 
++#ifndef DAEMON_GLES
+ 	if ( ( glConfig.shadingLanguageVersion < minGlslVersion ) || ( minGlslVersion == -1 ) ) {
+ 		str += Str::Format( "#extension GL_%s : require\n", name );
+ 	}
++#else
++	Q_UNUSED( minGlslVersion );
++#endif
+ 
+ 	str += Str::Format( "#define HAVE_%s 1\n", name );
+ }
+@@ -490,9 +494,20 @@ static void AddConst( std::string& str, const std::string& name, float v1, float
+ 
+ static std::string GenVersionDeclaration( const std::vector<addedExtension_t> &addedExtensions ) {
+ 	// Declare version.
++#ifdef DAEMON_GLES
++	std::string str = "#version 320 es\n\n";
++	str += "precision highp float;\n"
++	       "precision highp int;\n"
++	       "precision highp sampler2D;\n"
++	       "precision highp sampler3D;\n"
++	       "precision highp samplerCube;\n"
++	       "precision highp usampler3D;\n"
++	       "precision highp sampler2DMS;\n\n";
++#else
+ 	std::string str = Str::Format( "#version %d %s\n\n",
+ 		glConfig.shadingLanguageVersion,
+ 		glConfig.shadingLanguageVersion >= 150 ? ( glConfig.glCoreProfile ? "core" : "compatibility" ) : "" );
++#endif
+ 
+ 	// Add supported GLSL extensions.
+ 	for ( const auto& addedExtension : addedExtensions ) {
+@@ -518,6 +533,7 @@ static std::string GenCompatHeader() {
+ 		str += "float smoothstep(float edge0, float edge1, float x) { float t = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }\n";
+ 	}
+ 
++#ifndef DAEMON_GLES
+ 	if ( !glConfig.gpuShader5Available && glConfig.gpuShader4Available )
+ 	{
+ 		str +=
+@@ -532,6 +548,7 @@ R"(vec4 unpackUnorm4x8( uint value )
+ }
+ )";
+ 	}
++#endif
+ 
+ 	/* Driver bug: Adrenaline/OGLP drivers fail to recognise the ARB function versions when they return a 4.6 context
+ 	and the shaders get #version 460 core, so add #define's for them here */
+@@ -865,6 +882,10 @@ std::string GLShaderManager::BuildDeformShaderText( const std::string& steps ) {
+ 	return shaderText;
+ }
+ 
++#ifdef DAEMON_GLES
++static std::unordered_map<std::string, std::string> g_glesDeformBodies;
++#endif
++
+ int GLShaderManager::GetDeformShaderIndex( deformStage_t *deforms, int numDeforms ) {
+ 	std::string steps = BuildDeformSteps( deforms, numDeforms );
+ 	uint32_t index = _deformShaderLookup[steps];
+@@ -872,7 +893,11 @@ int GLShaderManager::GetDeformShaderIndex( deformStage_t *deforms, int numDeform
+ 	if( !index ) {
+ 		std::string shaderText = GLShaderManager::BuildDeformShaderText( steps );
+ 		index = deformShaderCount;
+-		FindShader( GetDeformShaderName( index ), shaderText, GL_VERTEX_SHADER,
++		std::string deformName = GetDeformShaderName( index );
++#ifdef DAEMON_GLES
++		g_glesDeformBodies[deformName] = shaderText;
++#endif
++		FindShader( deformName, shaderText, GL_VERTEX_SHADER,
+ 			std::vector<GLHeader*> { &GLVersionDeclaration, &GLVertexHeader } );
+ 
+ 		deformShaderCount++;
+@@ -955,11 +980,11 @@ void GLShaderManager::BuildShader( ShaderDescriptor* descriptor ) {
+ 
+ 		switch ( descriptor->type ) {
+ 			case GL_VERTEX_SHADER:
+-				ThrowShaderError( Str::Format( "Couldn't compile vertex shader: %s", descriptor->name ) );
++				ThrowShaderError( Str::Format( "Couldn't compile vertex shader: %s\n%s", descriptor->name, log.substr( 0, 400 ) ) );
+ 			case GL_FRAGMENT_SHADER:
+-				ThrowShaderError( Str::Format( "Couldn't compile fragment shader: %s", descriptor->name ) );
++				ThrowShaderError( Str::Format( "Couldn't compile fragment shader: %s\n%s", descriptor->name, log.substr( 0, 400 ) ) );
+ 			case GL_COMPUTE_SHADER:
+-				ThrowShaderError( Str::Format( "Couldn't compile compute shader: %s", descriptor->name ) );
++				ThrowShaderError( Str::Format( "Couldn't compile compute shader: %s\n%s", descriptor->name, log.substr( 0, 400 ) ) );
+ 			default:
+ 				break;
+ 		}
+@@ -1054,11 +1079,50 @@ ShaderProgramDescriptor* GLShaderManager::FindShaderProgram( std::vector<ShaderE
+ 		desc.checkSum = Com_BlockChecksum( combinedShaderText.c_str(), combinedShaderText.length() );
+ 
+ 		if ( !LoadShaderBinary( shaders, mainShader, &desc ) ) {
++#ifdef DAEMON_GLES
++			// OpenGL ES 3.2 forbids attaching two GL_VERTEX_SHADER objects to one program.
++			// Merge deformVertexes body directly into the main vertex shader before compiling.
++			ShaderDescriptor* mainVS = nullptr;
++			ShaderDescriptor* deformVS = nullptr;
+ 			for ( ShaderDescriptor* shader : buildQueue ) {
++				if ( shader->type == GL_VERTEX_SHADER ) {
++					if ( g_glesDeformBodies.count( shader->name ) ) {
++						deformVS = shader;
++					} else {
++						mainVS = shader;
++					}
++				}
++			}
++			ShaderDescriptor mergedVS;
++			bool usedMergedVS = false;
++			if ( mainVS && deformVS ) {
++				mergedVS.name = mainVS->name + "+" + deformVS->name;
++				mergedVS.type = GL_VERTEX_SHADER;
++				mergedVS.macro = mainVS->macro;
++				mergedVS.id = 0;
++				mergedVS.shaderSource = mainVS->shaderSource + "\n// --- merged deformVertexes_vp.glsl ---\n" + g_glesDeformBodies[deformVS->name];
++				BuildShader( &mergedVS );
++				desc.AttachShader( &mergedVS );
++				usedMergedVS = true;
++			}
++			for ( ShaderDescriptor* shader : buildQueue ) {
++				if ( usedMergedVS && ( shader == mainVS || shader == deformVS ) ) {
++					continue;
++				}
+ 				BuildShader( shader );
+ 				desc.AttachShader( &*shader );
+ 			}
+ 			BuildShaderProgram( &desc );
++			if ( usedMergedVS && mergedVS.id ) {
++				glDeleteShader( mergedVS.id );
++			}
++#else
++			for ( ShaderDescriptor* shader : buildQueue ) {
++				BuildShader( shader );
++				desc.AttachShader( &*shader );
++			}
++			BuildShaderProgram( &desc );
++#endif
+ 			SaveShaderBinary( &desc );
+ 		}
+ 
+diff --git a/src/engine/renderer/glsl_source/blur_fp.glsl b/src/engine/renderer/glsl_source/blur_fp.glsl
+index b996dc7..c73d229 100644
+--- a/src/engine/renderer/glsl_source/blur_fp.glsl
++++ b/src/engine/renderer/glsl_source/blur_fp.glsl
+@@ -34,7 +34,7 @@ void main() {
+ 
+ #if 0
+ 	float gaussFact[3] = float[3] ( 1.0, 2.0, 1.0 );
+-	float gaussSum = 4;
++	float gaussSum = 4.0;
+ 	const int tap = 1;
+ #elif 0
+ 	float gaussFact[5] = float[5] ( 1.0, 4.0, 6.0, 4.0, 1.0 );
+diff --git a/src/engine/renderer/glsl_source/common.glsl b/src/engine/renderer/glsl_source/common.glsl
+index 55f96bb..1e0bf35 100644
+--- a/src/engine/renderer/glsl_source/common.glsl
++++ b/src/engine/renderer/glsl_source/common.glsl
+@@ -98,7 +98,7 @@ vec4 ColorModulateToColor( const in colorModulatePack colorMod )
+ float ColorModulateToLightFactor( const in colorModulatePack colorMod )
+ {
+ #if defined(HAVE_EXT_gpu_shader4)
+-	return float( colorMod >> 11u ) * ( 1.0 / 16384 );
++	return float( colorMod >> 11u ) * ( 1.0 / 16384.0 );
+ #else
+ 	return colorMod.g;
+ #endif
+diff --git a/src/engine/renderer/glsl_source/contrast_fp.glsl b/src/engine/renderer/glsl_source/contrast_fp.glsl
+index ef74cf5..99baf53 100644
+--- a/src/engine/renderer/glsl_source/contrast_fp.glsl
++++ b/src/engine/renderer/glsl_source/contrast_fp.glsl
+@@ -48,7 +48,7 @@ void	main()
+ 	// multiply with 4 because the FBO is only 1/4th of the screen resolution
+ 	st *= vec2(4.0, 4.0);
+ 
+-	vec2 scale = 1 / r_FBufSize;
++	vec2 scale = 1.0 / r_FBufSize;
+ 
+ 	// perform a box filter for the downsample
+ 	vec4 color = f(texture2D(u_ColorMap, st + vec2(-1.0, -1.0) * scale));
+diff --git a/src/engine/renderer/glsl_source/deformVertexes_vp.glsl b/src/engine/renderer/glsl_source/deformVertexes_vp.glsl
+index 3bfa749..8b8851f 100644
+--- a/src/engine/renderer/glsl_source/deformVertexes_vp.glsl
++++ b/src/engine/renderer/glsl_source/deformVertexes_vp.glsl
+@@ -40,7 +40,7 @@ float waveSawtooth(float x)
+ 	return fract( x );
+ }
+ 
+-#if 0
++#if defined(GL_ES)
+ // --------------------------------------------------------------------
+ ivec4 permute(ivec4 x) {
+ 	return ((62 * x + 1905) * x) % 961;
+@@ -102,15 +102,18 @@ void DeformVertex( inout vec4 pos,
+ #define DSTEP_LOAD_TC(X,Y,Z)      work.xyz = vec3(st, 1.0) * vec3(X,Y,Z);
+ #define DSTEP_LOAD_VEC(X,Y,Z)     work.xyz = vec3(X,Y,Z);
+ #define DSTEP_MODIFY_POS(X,Y,Z)   pos.xyz += (X + Y * work.a) * work.xyz;
+-#define DSTEP_MODIFY_NORM(X,Y,Z)  normal.xyz += (X + Y * work.a) * work.xyz; \
+-				  normal = normalize(normal);
++#define DSTEP_MODIFY_NORM(X,Y,Z)  normal.xyz += (X + Y * work.a) * work.xyz; normal = normalize(normal);
+ #define DSTEP_MODIFY_COLOR(X,Y,Z) color.xyz += (X + Y * work.a) * work.xyz;
+ #define DSTEP_SIN(X,Y,Z)          work.a = waveSin( X + Y * spread + Z * time );
+ #define DSTEP_SQUARE(X,Y,Z)       work.a = waveSquare( X + Y * spread + Z * time);
+ #define DSTEP_TRIANGLE(X,Y,Z)     work.a = waveTriangle( X + Y * spread + Z * time);
+ #define	DSTEP_SAWTOOTH(X,Y,Z)     work.a = waveSawtooth( X + Y * spread + Z * time);
+ #define DSTEP_INV_SAWTOOTH(X,Y,Z) work.a = 1.0 - waveSawtooth( X + Y * spread + Z * time);
++#ifdef GL_ES
++#define DSTEP_NOISE(X,Y,Z)        work = pnoise(vec4( Y * work.xyz, Z * time));
++#else
+ #define DSTEP_NOISE(X,Y,Z)        work = noise4(vec4( Y * work.xyz, Z * time));
++#endif
+ #define DSTEP_ROTGROW(X,Y,Z)      if(work.z > X * time) { work.a = 0.0; } else { work.a = Y * atan(pos.y, pos.x) + Z * time; work.a = 0.5 * sin(work.a) + 0.5; }
+ 
+ 	// this macro has to be #defined by the shader compiler
+diff --git a/src/engine/renderer/glsl_source/depthtile1_fp.glsl b/src/engine/renderer/glsl_source/depthtile1_fp.glsl
+index 00e8eca..aaa92b8 100644
+--- a/src/engine/renderer/glsl_source/depthtile1_fp.glsl
++++ b/src/engine/renderer/glsl_source/depthtile1_fp.glsl
+@@ -39,7 +39,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ uniform sampler2D u_DepthMap;
+ IN(flat) vec3 unprojectionParams;
+ 
+-const vec2 pixelScale = 1 / r_FBufSize;
++const vec2 pixelScale = 1.0 / r_FBufSize;
+ 
+ DECLARE_OUTPUT(vec4)
+ 
+diff --git a/src/engine/renderer/glsl_source/fxaa_fp.glsl b/src/engine/renderer/glsl_source/fxaa_fp.glsl
+index 380093c..123fe6f 100644
+--- a/src/engine/renderer/glsl_source/fxaa_fp.glsl
++++ b/src/engine/renderer/glsl_source/fxaa_fp.glsl
+@@ -67,7 +67,7 @@ void	main()
+ 		u_ColorMap, //tex
+ 		u_ColorMap, //not used
+ 		u_ColorMap, //not used
+-		1 / r_FBufSize, //fxaaQualityRcpFrame
++		1.0 / r_FBufSize, //fxaaQualityRcpFrame
+ 		vec4(0.0), //not used
+ 		vec4(0.0), //not used
+ 		vec4(0.0), //not used
+diff --git a/src/engine/renderer/glsl_source/lightMapping_fp.glsl b/src/engine/renderer/glsl_source/lightMapping_fp.glsl
+index 4840981..1ac0bdb 100644
+--- a/src/engine/renderer/glsl_source/lightMapping_fp.glsl
++++ b/src/engine/renderer/glsl_source/lightMapping_fp.glsl
+@@ -120,8 +120,7 @@ void main()
+ 	#if defined(r_specularMapping) || defined(r_physicalMapping)
+ 		// Compute the material term.
+ 		vec4 material = texture2D(u_MaterialMap, texCoords);
+-	#elif defined(r_realtimeLighting) \
+-		|| defined( USE_DELUXE_MAPPING ) || defined(USE_GRID_DELUXE_MAPPING )
++	#elif defined(r_realtimeLighting) || defined(USE_DELUXE_MAPPING) || defined(USE_GRID_DELUXE_MAPPING)
+ 		// The computeDynamicLights function requires this variable to exist.
+ 		vec4 material = vec4( 0.0, 0.0, 0.0, 1.0 );
+ 	#endif
+diff --git a/src/engine/renderer/glsl_source/reliefMapping_fp.glsl b/src/engine/renderer/glsl_source/reliefMapping_fp.glsl
+index c00b542..ceffc40 100644
+--- a/src/engine/renderer/glsl_source/reliefMapping_fp.glsl
++++ b/src/engine/renderer/glsl_source/reliefMapping_fp.glsl
+@@ -79,7 +79,7 @@ vec3 NormalInTangentSpace(vec2 texNormal)
+ 	//
+ 	// This might happen with other formats too. So we must take care not to
+ 	// take the square root of a negative number here.
+-	normal.z = sqrt(max(0, 1.0 - dot(normal.xy, normal.xy)));
++	normal.z = sqrt(max(0.0, 1.0 - dot(normal.xy, normal.xy)));
+ #endif // !USE_HEIGHTMAP_IN_NORMALMAP
+ 	/* Disable normal map scaling when normal Z scale is set to zero.
+ 
+@@ -89,7 +89,7 @@ vec3 NormalInTangentSpace(vec2 texNormal)
+ 
+ 	Normal Z component equal to zero would be wrong anyway.
+ 	*/
+-	if (u_NormalScale.z != 0)
++	if (u_NormalScale.z != 0.0)
+ 	{
+ 		normal *= u_NormalScale;
+ 	}
+@@ -97,7 +97,7 @@ vec3 NormalInTangentSpace(vec2 texNormal)
+ 	// HACK: the GLSL code is currently assuming
+ 	// DirectX normal map format (+X -Y +Z)
+ 	// but engine is assuming the OpenGL way (+X +Y +Z)
+-	normal.y *= -1;
++	normal.y *= -1.0;
+ #else // !r_normalMapping
+ 	// Flat normal map is {0.5, 0.5, 1.0} in [ 0.0, 1.0]
+ 	// which is stored as {0.0, 0.0, 1.0} in [-1.0, 1.0].
+diff --git a/src/engine/renderer/glsl_source/ssao_fp.glsl b/src/engine/renderer/glsl_source/ssao_fp.glsl
+index a78216d..f22e1e0 100644
+--- a/src/engine/renderer/glsl_source/ssao_fp.glsl
++++ b/src/engine/renderer/glsl_source/ssao_fp.glsl
+@@ -31,7 +31,7 @@ DECLARE_OUTPUT(vec4)
+ 
+ uniform vec3 u_zFar;
+ 
+-const vec2 pixelScale = 1 / r_FBufSize;
++const vec2 pixelScale = 1.0 / r_FBufSize;
+ const float haloCutoff = 15.0;
+ 
+ float depthToZ( float depth ) {
+diff --git a/src/engine/renderer/tr_animation.cpp b/src/engine/renderer/tr_animation.cpp
+index fa75825..2c6432f 100644
+--- a/src/engine/renderer/tr_animation.cpp
++++ b/src/engine/renderer/tr_animation.cpp
+@@ -668,9 +668,8 @@ void R_AddMD5Surfaces( trRefEntity_t *ent )
+ 	personalModel = ( ent->e.renderfx & RF_THIRD_PERSON ) &&
+ 	  tr.viewParms.portalLevel == 0;
+ 
+-	// cull the entire model if merged bounding box of both frames
+-	// is outside the view frustum
+-	if ( R_CullMD5( ent ) == cullResult_t::CULL_OUT )
++	// Never cull first-person viewmodels (matches R_AddIQMSurfaces), which sit near the near plane
++	if ( !( ent->e.renderfx & RF_FIRST_PERSON ) && R_CullMD5( ent ) == cullResult_t::CULL_OUT )
+ 	{
+ 		return;
+ 	}
+diff --git a/src/engine/renderer/tr_backend.cpp b/src/engine/renderer/tr_backend.cpp
+index b34a3ef..46ed4ae 100644
+--- a/src/engine/renderer/tr_backend.cpp
++++ b/src/engine/renderer/tr_backend.cpp
+@@ -837,9 +837,66 @@ static GLint GL_ToSRGB( GLint internalFormat, bool isSRGB )
+ 	return finalFormat;
+ }
+ 
++#ifdef DAEMON_GLES
++static void GLES_SanitizeTexUpload( GLint &internalFormat, GLenum &format, GLenum &type )
++{
++	switch ( internalFormat )
++	{
++		case GL_RGB8:
++			if ( format == GL_RGBA ) internalFormat = GL_RGBA8;
++			break;
++		case GL_SRGB8:
++			if ( format == GL_RGBA ) internalFormat = GL_SRGB8_ALPHA8;
++			break;
++		case GL_RGBA16F:
++		case GL_RGBA32F:
++			format = GL_RGBA;
++			if ( type == GL_UNSIGNED_BYTE ) type = GL_FLOAT;
++			break;
++		case GL_RG16F:
++		case GL_RG32F:
++			format = GL_RG;
++			if ( type == GL_UNSIGNED_BYTE ) type = GL_FLOAT;
++			break;
++		case GL_R16F:
++		case GL_R32F:
++			format = GL_RED;
++			if ( type == GL_UNSIGNED_BYTE ) type = GL_FLOAT;
++			break;
++		case GL_RGBA32UI:
++			format = GL_RGBA_INTEGER;
++			if ( type == GL_UNSIGNED_BYTE ) type = GL_UNSIGNED_INT;
++			break;
++		case GL_DEPTH_COMPONENT16:
++			format = GL_DEPTH_COMPONENT;
++			type = GL_UNSIGNED_SHORT;
++			break;
++		case GL_DEPTH_COMPONENT24:
++			format = GL_DEPTH_COMPONENT;
++			type = GL_UNSIGNED_INT;
++			break;
++		case GL_DEPTH_COMPONENT32:
++		case GL_DEPTH_COMPONENT32F:
++			internalFormat = GL_DEPTH_COMPONENT32F;
++			format = GL_DEPTH_COMPONENT;
++			type = GL_FLOAT;
++			break;
++		case GL_DEPTH24_STENCIL8:
++			format = GL_DEPTH_STENCIL;
++			type = GL_UNSIGNED_INT_24_8;
++			break;
++		default:
++			break;
++	}
++}
++#endif
++
+ void GL_TexImage2D( GLenum target, GLint level, GLint internalFormat, GLsizei width, GLsizei height, GLint border, GLenum format, GLenum type, const void *data, bool isSRGB )
+ {
+ 	GLint finalFormat = GL_ToSRGB( internalFormat, isSRGB );
++#ifdef DAEMON_GLES
++	GLES_SanitizeTexUpload( finalFormat, format, type );
++#endif
+ 
+ 	glTexImage2D( target, level, finalFormat, width, height, border, format, type, data );
+ }
+@@ -848,12 +905,20 @@ void GL_TexImage2DMultisample( GLenum target, GLsizei samples, GLint internalFor
+ {
+ 	GLint finalFormat = GL_ToSRGB( internalFormat, isSRGB );
+ 
++#ifdef DAEMON_GLES
++	if ( finalFormat == GL_DEPTH_COMPONENT32 ) finalFormat = GL_DEPTH_COMPONENT32F;
++	glTexStorage2DMultisample( target, samples, finalFormat, width, height, fixedSampleLocations ? GL_TRUE : GL_FALSE );
++#else
+ 	glTexImage2DMultisample( target, samples, finalFormat, width, height, fixedSampleLocations );
++#endif
+ }
+ 
+ void GL_TexImage3D( GLenum target, GLint level, GLint internalFormat, GLsizei width, GLsizei height, GLsizei depth, GLint border, GLenum format, GLenum type, const void *data, bool isSRGB )
+ {
+ 	GLint finalFormat = GL_ToSRGB( internalFormat, isSRGB );
++#ifdef DAEMON_GLES
++	GLES_SanitizeTexUpload( finalFormat, format, type );
++#endif
+ 
+ 	glTexImage3D( target, level, finalFormat, width, height, depth, border, format, type, data );
+ }
+@@ -1150,20 +1215,20 @@ void RB_RunVisTests( )
+ 
+ 		if ( testState->running && !test->discardExisting )
+ 		{
+-			GLint  available;
++			GLuint available;
+ 			GLuint result, resultRef;
+ 
+-			glGetQueryObjectiv( testState->hQuery,
+-					    GL_QUERY_RESULT_AVAILABLE,
+-					    &available );
++			glGetQueryObjectuiv( testState->hQuery,
++					     GL_QUERY_RESULT_AVAILABLE,
++					     &available );
+ 			if( !available )
+ 			{
+ 				continue;
+ 			}
+ 
+-			glGetQueryObjectiv( testState->hQueryRef,
+-					    GL_QUERY_RESULT_AVAILABLE,
+-					    &available );
++			glGetQueryObjectuiv( testState->hQueryRef,
++					     GL_QUERY_RESULT_AVAILABLE,
++					     &available );
+ 			if ( !available )
+ 			{
+ 				continue;
+@@ -1399,16 +1464,20 @@ void RB_RenderPostDepthLightTile()
+ 		tess.numVertexes = tr.lighttileVBO->vertexesNum;
+ 
+ 		GL_VertexAttribsState( ATTR_POSITION | ATTR_TEXCOORD );
++#ifndef DAEMON_GLES
+ 		if( !glConfig.glCoreProfile )
+ 			glEnable( GL_POINT_SPRITE );
+ 		glEnable( GL_PROGRAM_POINT_SIZE );
++#endif
+ 
+ 		// Radeon R300 small ALU is known to fail on this.
+ 		Tess_DrawArrays( GL_POINTS );
+ 
++#ifndef DAEMON_GLES
+ 		glDisable( GL_PROGRAM_POINT_SIZE );
+ 		if( !glConfig.glCoreProfile )
+ 			glDisable( GL_POINT_SPRITE );
++#endif
+ 	}
+ 
+ 	Tess_Clear();
+@@ -1740,6 +1809,14 @@ void RB_CameraPostFX() {
+ 	}
+ 	else
+ 	{
++#ifdef DAEMON_GLES
++		// Discard offscreen depth/stencil in tile GMEM so Adreno TBDR avoids writing it to DRAM
++		if ( glState.currentFBO != nullptr )
++		{
++			const GLenum discardAtts[1] = { GL_DEPTH_STENCIL_ATTACHMENT };
++			glInvalidateFramebuffer( GL_FRAMEBUFFER, 1, discardAtts );
++		}
++#endif
+ 		// Without FXAA this shader is run last, so let it render to screen.
+ 		R_BindNullFBO();
+ 	}
+@@ -3130,7 +3207,30 @@ const RenderCommand *SetColorGradingCommand::ExecuteSelf( ) const
+ 
+ 	glBindBuffer( GL_PIXEL_PACK_BUFFER, tr.colorGradePBO );
+ 
++#ifdef DAEMON_GLES
++	{
++		GLint prevReadFbo = 0;
++		glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &prevReadFbo );
++		GLuint tempFbo = 0;
++		glGenFramebuffers( 1, &tempFbo );
++		glBindFramebuffer( GL_READ_FRAMEBUFFER, tempFbo );
++		if ( image->type == GL_TEXTURE_2D ) {
++			glFramebufferTexture2D( GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, image->texnum, 0 );
++			glReadPixels( 0, 0, image->width, image->height, GL_RGBA, GL_UNSIGNED_BYTE, nullptr );
++		} else if ( image->type == GL_TEXTURE_3D ) {
++			size_t sliceBytes = static_cast<size_t>( image->width ) * image->height * 4;
++			for ( int z = 0; z < REF_COLORGRADEMAP_SIZE; ++z ) {
++				glFramebufferTextureLayer( GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, image->texnum, 0, z );
++				glReadPixels( 0, 0, image->width, image->height, GL_RGBA, GL_UNSIGNED_BYTE,
++				              reinterpret_cast<void*>( static_cast<uintptr_t>( z * sliceBytes ) ) );
++			}
++		}
++		glBindFramebuffer( GL_READ_FRAMEBUFFER, prevReadFbo );
++		glDeleteFramebuffers( 1, &tempFbo );
++	}
++#else
+ 	glGetTexImage( image->type, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr );
++#endif
+ 	glBindBuffer( GL_PIXEL_PACK_BUFFER, 0 );
+ 
+ 	glBindBuffer( GL_PIXEL_UNPACK_BUFFER, tr.colorGradePBO );
+@@ -3585,12 +3685,17 @@ const RenderCommand *SetupLightsCommand::ExecuteSelf() const
+ 
+ 	const int numLights = refdef.numLights;
+ 	if( numLights ) {
++#ifdef DAEMON_GLES
++		std::vector<shaderLight_t> lightScratch( numLights );
++		shaderLight_t *buffer = lightScratch.data();
++#else
+ 		shaderLight_t *buffer;
+ 
+ 		glBindBuffer( bufferTarget, tr.dlightUBO );
+ 		buffer = (shaderLight_t *) glMapBufferRange( bufferTarget,
+ 							    0, numLights * sizeof( shaderLight_t ),
+ 							    GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT );
++#endif
+ 
+ 		for( int i = 0, j = 0; i < numLights; i++, j++ ) {
+ 			refLight_t *light = &refdef.lights[j];
+@@ -3614,8 +3719,14 @@ const RenderCommand *SetupLightsCommand::ExecuteSelf() const
+ 			VectorNormalize( buffer[i].direction );
+ 		}
+ 
++#ifdef DAEMON_GLES
++		glBindBuffer( bufferTarget, tr.dlightUBO );
++		glBufferSubData( bufferTarget, 0, numLights * sizeof( shaderLight_t ), buffer );
++		glBindBuffer( bufferTarget, 0 );
++#else
+ 		glUnmapBuffer( bufferTarget );
+ 		glBindBuffer( bufferTarget, 0 );
++#endif
+ 	}
+ 
+ 	return this + 1;
+diff --git a/src/engine/renderer/tr_image.cpp b/src/engine/renderer/tr_image.cpp
+index 22129e2..f394633 100644
+--- a/src/engine/renderer/tr_image.cpp
++++ b/src/engine/renderer/tr_image.cpp
+@@ -26,6 +26,10 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
+ #include "tr_local.h"
+ #include <iomanip>
+ #include "Material.h"
++#ifdef DAEMON_GLES
++#define BCDEC_IMPLEMENTATION
++#include "bcdec.h"
++#endif
+ 
+ static Cvar::Cvar<bool> r_allowImageParamMismatch(
+ 	"r_allowImageParamMismatch", "reuse images when requested with different parameters",
+@@ -982,10 +986,17 @@ void R_UploadImage( const char *name, const byte **dataArray, int numLayers, int
+ 	}
+ 	else if ( IsImageCompressed( image->bits ) )
+ 	{
+-		if( !GLEW_EXT_texture_compression_dxt1 &&
+-		    !GLEW_EXT_texture_compression_s3tc ) {
+-			Log::Warn("compressed image '%s' cannot be loaded", image->name );
++#ifdef DAEMON_GLES
++		bool hasHardwareS3TC = ( glConfig.textureCompression == textureCompression_t::TC_S3TC );
++#else
++		bool hasHardwareS3TC = ( GLEW_EXT_texture_compression_dxt1 || GLEW_EXT_texture_compression_s3tc );
++#endif
++		if( !hasHardwareS3TC ) {
++			// Will CPU-decode BC1-BC5 to RGBA8 in the compressed upload loop below via bcdec.h
++			format = GL_NONE;
+ 			internalFormat = GL_RGBA8;
++			if ( image->bits & ( IF_BC1 | IF_BC4 ) ) blockSize = 8;
++			else blockSize = 16;
+ 		}
+ 		else if( image->bits & IF_BC1 ) {
+ 			format = GL_NONE;
+@@ -1192,6 +1203,11 @@ void R_UploadImage( const char *name, const byte **dataArray, int numLayers, int
+ 		mipHeight = scaledHeight;
+ 		mipLayers = numLayers;
+ 
++#ifdef DAEMON_GLES
++		bool softwareDecodeBC = ( internalFormat == GL_RGBA8 );
++		std::vector<byte> bcDecoded;
++#endif
++
+ 		for ( i = 0; i < numMips; i++ )
+ 		{
+ 			mipSize = ((mipWidth + 3) >> 2)
+@@ -1203,6 +1219,82 @@ void R_UploadImage( const char *name, const byte **dataArray, int numLayers, int
+ 				else
+ 					data = nullptr;
+ 
++#ifdef DAEMON_GLES
++				if ( softwareDecodeBC )
++				{
++					const byte *uploadPtr = nullptr;
++					if ( data )
++					{
++						int bw = ( mipWidth + 3 ) >> 2;
++						int bh = ( mipHeight + 3 ) >> 2;
++						int decW = bw * 4;
++						int decH = bh * 4;
++						bcDecoded.assign( static_cast<size_t>( decW ) * decH * 4, 255 );
++						const byte *src = data;
++						int pitch = decW * 4;
++						for ( int by = 0; by < bh; ++by )
++						{
++							for ( int bx = 0; bx < bw; ++bx )
++							{
++								byte *dst = bcDecoded.data() + ( by * 4 ) * pitch + ( bx * 4 ) * 4;
++								if ( image->bits & IF_BC1 ) {
++									bcdec_bc1( src, dst, pitch );
++								} else if ( image->bits & IF_BC2 ) {
++									bcdec_bc2( src, dst, pitch );
++								} else if ( image->bits & IF_BC3 ) {
++									bcdec_bc3( src, dst, pitch );
++								} else if ( image->bits & IF_BC4 ) {
++									byte rblock[16];
++									bcdec_bc4( src, rblock, 4 );
++									for ( int py = 0; py < 4; ++py ) {
++										for ( int px = 0; px < 4; ++px ) {
++											byte v = rblock[py * 4 + px];
++											byte *p = dst + py * pitch + px * 4;
++											p[0] = v; p[1] = v; p[2] = v; p[3] = 255;
++										}
++									}
++								} else if ( image->bits & IF_BC5 ) {
++									byte rgblock[32];
++									bcdec_bc5( src, rgblock, 8 );
++									for ( int py = 0; py < 4; ++py ) {
++										for ( int px = 0; px < 4; ++px ) {
++											byte *p = dst + py * pitch + px * 4;
++											p[0] = rgblock[(py * 4 + px) * 2 + 0];
++											p[1] = rgblock[(py * 4 + px) * 2 + 1];
++											p[2] = 255;
++											p[3] = 255;
++										}
++									}
++								}
++								src += blockSize;
++							}
++						}
++						// Repack tightly if mipWidth < decW
++						if ( mipWidth < decW )
++						{
++							for ( int y = 0; y < mipHeight; ++y ) {
++								memmove( bcDecoded.data() + y * mipWidth * 4, bcDecoded.data() + y * pitch, mipWidth * 4 );
++							}
++						}
++						uploadPtr = bcDecoded.data();
++					}
++					switch ( image->type )
++					{
++					case GL_TEXTURE_3D:
++						if ( uploadPtr ) {
++							glTexSubImage3D( GL_TEXTURE_3D, i, 0, 0, j, mipWidth, mipHeight, 1, GL_RGBA, GL_UNSIGNED_BYTE, uploadPtr );
++						}
++						break;
++					case GL_TEXTURE_CUBE_MAP:
++						GL_TexImage2D( target + j, i, GL_RGBA8, mipWidth, mipHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, uploadPtr, isSRGB );
++						break;
++					default:
++						GL_TexImage2D( target, i, GL_RGBA8, mipWidth, mipHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, uploadPtr, isSRGB );
++						break;
++					}
++				}
++				else
++#endif
+ 				switch ( image->type )
+ 				{
+ 				case GL_TEXTURE_3D:
+diff --git a/src/engine/renderer/tr_image_ktx.cpp b/src/engine/renderer/tr_image_ktx.cpp
+index 82e55c8..380da2e 100644
+--- a/src/engine/renderer/tr_image_ktx.cpp
++++ b/src/engine/renderer/tr_image_ktx.cpp
+@@ -886,12 +886,16 @@ void SaveImageKTX( const char *path, image_t *img )
+ 		ptr += sizeof( int32_t );
+ 
+ 		for(uint32_t j = 0; j < hdr.numberOfFaces; j++ ) {
++#ifndef DAEMON_GLES
+ 			if( !hdr.glFormat ) {
+ 				glGetCompressedTexImage( target + j, i, ptr );
+ 			} else {
+ 				glGetTexImage( target + j, i, hdr.glFormat,
+ 					       hdr.glType, ptr );
+ 			}
++#else
++			memset( ptr, 0, PAD( mipSize, 4U ) );
++#endif
+ 			ptr += PAD( mipSize, 4U );
+ 		}
+ 
+diff --git a/src/engine/renderer/tr_init.cpp b/src/engine/renderer/tr_init.cpp
+index fa7f5a5..672d2c9 100644
+--- a/src/engine/renderer/tr_init.cpp
++++ b/src/engine/renderer/tr_init.cpp
+@@ -581,6 +581,20 @@ Cvar::Cvar<int> r_rendererAPI( "r_rendererAPI", "Renderer API: 0: OpenGL, 1: Vul
+ 		byte  *buffer, *pixels;
+ 		int   i;
+ 
++#ifdef DAEMON_GLES
++		buffer = ( byte * ) ri.Hunk_AllocateTempMemory( offset + width * height * 3 );
++		std::vector<byte> rgba( static_cast<size_t>( width ) * height * 4 );
++		glPixelStorei( GL_PACK_ALIGNMENT, 1 );
++		glReadPixels( x, y, width, height, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data() );
++		byte *dst = buffer + offset;
++		for ( int p = 0; p < width * height; ++p )
++		{
++			dst[p * 3 + 0] = rgba[p * 4 + 0];
++			dst[p * 3 + 1] = rgba[p * 4 + 1];
++			dst[p * 3 + 2] = rgba[p * 4 + 2];
++		}
++		return buffer;
++#else
+ 		glGetIntegerv( GL_PACK_ALIGNMENT, &packAlign );
+ 
+ 		lineLen = width * 3;
+@@ -599,6 +613,7 @@ Cvar::Cvar<int> r_rendererAPI( "r_rendererAPI", "Renderer API: 0: OpenGL, 1: Vul
+ 		}
+ 
+ 		return buffer;
++#endif
+ 	}
+ 
+ 	/*
+diff --git a/src/engine/renderer/tr_local.h b/src/engine/renderer/tr_local.h
+index 0d5dd6f..005ee9f 100644
+--- a/src/engine/renderer/tr_local.h
++++ b/src/engine/renderer/tr_local.h
+@@ -24,7 +24,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
+ #ifndef TR_LOCAL_H
+ #define TR_LOCAL_H
+ 
+-#include <GL/glew.h>
++#include "GLHeaders.h"
+ 
+ #include "common/FileSystem.h"
+ #include "qcommon/q_shared.h"
+@@ -222,6 +222,22 @@ struct glFboShim_t
+ 	features than the EXT fbo, but the EXT fbo subset of the ARB fbo looks
+ 	to be enough for us. */
+ 
++#ifdef DAEMON_GLES
++	void (*glBindFramebuffer)(GLenum, GLuint);
++	void (*glBindRenderbuffer)(GLenum, GLuint);
++	GLenum (*glCheckFramebufferStatus)(GLenum);
++	void (*glDeleteFramebuffers)(GLsizei, const GLuint*);
++	void (*glDeleteRenderbuffers)(GLsizei, const GLuint*);
++	void (*glFramebufferRenderbuffer)(GLenum, GLenum, GLenum, GLuint);
++	void (*glFramebufferTexture1D)(GLenum, GLenum, GLenum, GLuint, GLint);
++	void (*glFramebufferTexture2D)(GLenum, GLenum, GLenum, GLuint, GLint);
++	void (*glFramebufferTexture3D)(GLenum, GLenum, GLenum, GLuint, GLint, GLint);
++	void (*glGenerateMipmap)(GLenum);
++	void (*glGenFramebuffers)(GLsizei, GLuint*);
++	void (*glGenRenderbuffers)(GLsizei, GLuint*);
++	void (*glRenderbufferStorage)(GLenum, GLenum, GLsizei, GLsizei);
++	void (*glBlitFramebuffer)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
++#else
+ 	// void (*glBindFramebuffer) (GLenum target, GLuint framebuffer);
+ 	PFNGLBINDFRAMEBUFFERPROC glBindFramebuffer;
+ 	// void (*glBindRenderbuffer) (GLenum target, GLuint renderbuffer);
+@@ -250,6 +266,7 @@ struct glFboShim_t
+ 	PFNGLRENDERBUFFERSTORAGEPROC glRenderbufferStorage;
+ 	// void (*glBlitFramebuffer) (GLint srcX0, GLint srcY0, GLint srcX1, GLint srcY1, GLint dstX0, GLint dstY0, GLint dstX1, GLint dstY1, GLbitfield mask, GLenum filter);
+ 	PFNGLBLITFRAMEBUFFERPROC glBlitFramebuffer;
++#endif
+ 
+ 	/* Unused for now, part of GL_EXT_framebuffer_multisample:
+ 	// void (*glRenderbufferStorageMultisample) (GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height);
+@@ -270,6 +287,36 @@ struct glFboShim_t
+ 
+ extern glFboShim_t GL_fboShim;
+ 
++#ifdef DAEMON_GLES
++static inline void glFramebufferTexture1D_GLESStub(GLenum, GLenum, GLenum, GLuint, GLint) {}
++static inline void glFramebufferTexture3D_GLESWrap(GLenum target, GLenum attachment, GLenum, GLuint texture, GLint level, GLint zoffset)
++{
++	glFramebufferTextureLayer(target, attachment, texture, level, zoffset);
++}
++
++static inline void glFboSetArb()
++{
++	GL_fboShim.glBindFramebuffer = glBindFramebuffer;
++	GL_fboShim.glBindRenderbuffer = glBindRenderbuffer;
++	GL_fboShim.glCheckFramebufferStatus = glCheckFramebufferStatus;
++	GL_fboShim.glDeleteFramebuffers = glDeleteFramebuffers;
++	GL_fboShim.glDeleteRenderbuffers = glDeleteRenderbuffers;
++	GL_fboShim.glFramebufferRenderbuffer = glFramebufferRenderbuffer;
++	GL_fboShim.glFramebufferTexture1D = glFramebufferTexture1D_GLESStub;
++	GL_fboShim.glFramebufferTexture2D = glFramebufferTexture2D;
++	GL_fboShim.glFramebufferTexture3D = glFramebufferTexture3D_GLESWrap;
++	GL_fboShim.glGenerateMipmap = glGenerateMipmap;
++	GL_fboShim.glGenFramebuffers = glGenFramebuffers;
++	GL_fboShim.glGenRenderbuffers = glGenRenderbuffers;
++	GL_fboShim.glRenderbufferStorage = glRenderbufferStorage;
++	GL_fboShim.glBlitFramebuffer = glBlitFramebuffer;
++}
++
++static inline void glFboSetExt()
++{
++	glFboSetArb();
++}
++#else
+ static inline void glFboSetArb()
+ {
+ 	GL_fboShim.glBindFramebuffer =  glBindFramebuffer;
+@@ -314,6 +361,7 @@ static inline void glFboSetExt()
+ 	/* Unused for now, part of GL_EXT_framebuffer_multisample:
+ 	GL_fboShim.glRenderbufferStorageMultisample = glRenderbufferStorageMultisampleEXT; */
+ }
++#endif
+ 
+ enum class lightMode_t { FULLBRIGHT, VERTEX, GRID, MAP };
+ enum class deluxeMode_t { NONE, GRID, MAP };
+@@ -3059,7 +3107,11 @@ void GL_CompressedTexSubImage3D( GLenum target, GLint level, GLint xOffset, GLin
+ 	void     GLimp_WakeRenderer( void *data );
+ 
+ inline bool GLimp_isLogging() {
++#ifdef DAEMON_GLES
++	return r_logFile.Get();
++#else
+ 	return r_logFile.Get() && GLEW_ARB_debug_output;
++#endif
+ }
+ 
+ // Never use GLimp_LogComment_() directly, use the GLIMP_LOGCOMMENT() wrapper instead.
+diff --git a/src/engine/renderer/tr_mesh.cpp b/src/engine/renderer/tr_mesh.cpp
+index be3eafd..021938b 100644
+--- a/src/engine/renderer/tr_mesh.cpp
++++ b/src/engine/renderer/tr_mesh.cpp
+@@ -273,9 +273,8 @@ void R_AddMDVSurfaces( trRefEntity_t *ent )
+ 
+ 	model = tr.currentModel->mdv[ lod ];
+ 
+-	// cull the entire model if merged bounding box of both frames
+-	// is outside the view frustum.
+-	if ( R_CullMDV( model, ent ) == CULL_OUT )
++	// Never cull first-person viewmodels
++	if ( !( ent->e.renderfx & RF_FIRST_PERSON ) && R_CullMDV( model, ent ) == CULL_OUT )
+ 	{
+ 		return;
+ 	}
+diff --git a/src/engine/renderer/tr_shade.cpp b/src/engine/renderer/tr_shade.cpp
+index 4f2fc26..786b641 100644
+--- a/src/engine/renderer/tr_shade.cpp
++++ b/src/engine/renderer/tr_shade.cpp
+@@ -378,7 +378,11 @@ void Tess_DrawElements()
+ 				base = tess.indexBase * sizeof( glIndex_t );
+ 			}
+ 
++#ifdef DAEMON_GLES
++			glDrawElements( GL_TRIANGLES, tess.numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET( base ) );
++#else
+ 			glDrawRangeElements( GL_TRIANGLES, 0, tess.numVertexes, tess.numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET( base ) );
++#endif
+ 
+ 			backEnd.pc.c_drawElements++;
+ 
+diff --git a/src/engine/renderer/tr_shader.cpp b/src/engine/renderer/tr_shader.cpp
+index 52a3d8c..06cfce6 100644
+--- a/src/engine/renderer/tr_shader.cpp
++++ b/src/engine/renderer/tr_shader.cpp
+@@ -84,8 +84,13 @@ static Cvar::Cvar<float> r_portalDefaultRange(
+ 
+ // This can be turned off to debug problems with depth shaders.
+ // Things should generally render identically (albeit slower) without them.
++#ifdef DAEMON_GLES
++Cvar::Cvar<bool> r_depthShaders(
++	"r_depthShaders", "use depth pre-pass shaders", Cvar::CHEAT, false);
++#else
+ Cvar::Cvar<bool> r_depthShaders(
+ 	"r_depthShaders", "use depth pre-pass shaders", Cvar::CHEAT, true);
++#endif
+ 
+ struct delayedStageTexture_t {
+ 	bool active;
+diff --git a/src/engine/renderer/tr_vbo.cpp b/src/engine/renderer/tr_vbo.cpp
+index 6c78d71..482971d 100644
+--- a/src/engine/renderer/tr_vbo.cpp
++++ b/src/engine/renderer/tr_vbo.cpp
+@@ -725,10 +725,12 @@ void R_InitVBOs()
+ 		tess.ibo = R_CreateDynamicIBO( "tessVertexArray_IBO", indexCapacity );
+ 		tess.vertsWritten = tess.indexesWritten = 0;
+ 	} else {
+-		// use glBufferSubData to update VBO
+-		tess.vbo = R_CreateDynamicVBO( "tessVertexArray_VBO", SHADER_MAX_VERTEXES, attribs, vboLayout_t::VBO_LAYOUT_STATIC );
++		// Streaming ring-buffer via glBufferSubData with wraparound orphaning (zero GPU stalls on Adreno)
++		tess.vbo = R_CreateDynamicVBO( "tessVertexArray_VBO", vertexCapacity, attribs, vboLayout_t::VBO_LAYOUT_STATIC );
+ 
+-		tess.ibo = R_CreateDynamicIBO( "tessVertexArray_IBO", SHADER_MAX_INDEXES );
++		tess.ibo = R_CreateDynamicIBO( "tessVertexArray_IBO", indexCapacity );
++		tess.vertsWritten = tess.indexesWritten = 0;
++		tess.vertexBase = tess.indexBase = 0;
+ 	}
+ 
+ 	SetupVAOBuffers( tess.vbo, tess.ibo, attribs, &tess.vbo->VAO );
+@@ -940,7 +942,13 @@ void Tess_UpdateVBOs()
+ 
+ 		if( !glConfig.mapBufferRangeAvailable ) {
+ 			R_BindVBO( tess.vbo );
+-			glBufferSubData( GL_ARRAY_BUFFER, 0, size, tess.verts );
++			if ( (unsigned) vertexCapacity - tess.vertsWritten < (unsigned) tess.numVertexes ) {
++				glBufferData( GL_ARRAY_BUFFER, vertexCapacity * sizeof( shaderVertex_t ), nullptr, GL_STREAM_DRAW );
++				tess.vertsWritten = 0;
++			}
++			glBufferSubData( GL_ARRAY_BUFFER, tess.vertsWritten * sizeof( shaderVertex_t ), size, tess.verts );
++			tess.vertexBase = tess.vertsWritten;
++			tess.vertsWritten += tess.numVertexes;
+ 		} else {
+ 			R_BindVBO( tess.vbo );
+ 			if( glConfig.bufferStorageAvailable &&
+@@ -970,8 +978,14 @@ void Tess_UpdateVBOs()
+ 
+ 		if( !glConfig.mapBufferRangeAvailable ) {
+ 			R_BindIBO( tess.ibo );
+-			glBufferSubData( GL_ELEMENT_ARRAY_BUFFER, 0, size,
++			if ( (unsigned) indexCapacity - tess.indexesWritten < (unsigned) tess.numIndexes ) {
++				glBufferData( GL_ELEMENT_ARRAY_BUFFER, indexCapacity * sizeof( glIndex_t ), nullptr, GL_STREAM_DRAW );
++				tess.indexesWritten = 0;
++			}
++			glBufferSubData( GL_ELEMENT_ARRAY_BUFFER, tess.indexesWritten * sizeof( glIndex_t ), size,
+ 					 tess.indexes );
++			tess.indexBase = tess.indexesWritten;
++			tess.indexesWritten += tess.numIndexes;
+ 		} else {
+ 			R_BindIBO( tess.ibo );
+ 
+diff --git a/src/engine/server/sv_sgame.cpp b/src/engine/server/sv_sgame.cpp
+index ff90dfd..b2bd645 100644
+--- a/src/engine/server/sv_sgame.cpp
++++ b/src/engine/server/sv_sgame.cpp
+@@ -141,6 +141,12 @@ Generate an encrypted RSA message
+ */
+ int SV_RSAGenMsg( const char *pubkey, char *cleartext, char *encrypted )
+ {
++#ifdef DAEMON_NO_NETTLE
++	Q_UNUSED( pubkey );
++	if ( cleartext ) cleartext[0] = '\0';
++	if ( encrypted ) encrypted[0] = '\0';
++	return 0;
++#else
+ 	struct rsa_public_key public_key;
+ 
+ 	mpz_t                 message;
+@@ -163,6 +169,7 @@ int SV_RSAGenMsg( const char *pubkey, char *cleartext, char *encrypted )
+ 	mpz_get_str( encrypted, 16, message );
+ 	mpz_clear( message );
+ 	return retval;
++#endif
+ }
+ 
+ /*
+diff --git a/src/engine/sys/sdl_glimp.cpp b/src/engine/sys/sdl_glimp.cpp
+index 19d21f4..5cea679 100644
+--- a/src/engine/sys/sdl_glimp.cpp
++++ b/src/engine/sys/sdl_glimp.cpp
+@@ -784,6 +784,11 @@ static void GLimp_SetAttributes( const glConfiguration &configuration )
+ 		SDL_GL_SetAttribute( SDL_GL_ACCELERATED_VISUAL, 1 );
+ 	}
+ 
++#ifdef DAEMON_GLES
++	SDL_GL_SetAttribute( SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES );
++	SDL_GL_SetAttribute( SDL_GL_CONTEXT_MAJOR_VERSION, 3 );
++	SDL_GL_SetAttribute( SDL_GL_CONTEXT_MINOR_VERSION, 2 );
++#else
+ 	SDL_GL_SetAttribute( SDL_GL_CONTEXT_MAJOR_VERSION, configuration.major );
+ 	SDL_GL_SetAttribute( SDL_GL_CONTEXT_MINOR_VERSION, configuration.minor );
+ 
+@@ -795,6 +800,7 @@ static void GLimp_SetAttributes( const glConfiguration &configuration )
+ 	{
+ 		SDL_GL_SetAttribute( SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY );
+ 	}
++#endif
+ 
+ 	if ( r_glDebugProfile.Get() )
+ 	{
+@@ -889,6 +895,15 @@ static bool GLimp_CreateWindow( bool fullscreen, bool bordered, const glConfigur
+ 			windowType ? windowType : "",
+ 			windowType ? " ": "",
+ 			x, y, w, h );
++#ifdef __ANDROID__
++		if ( w > 0 && h > 0 )
++		{
++			windowConfig.vidWidth = w;
++			windowConfig.vidHeight = h;
++			windowConfig.displayAspect = ( float ) w / ( float ) h;
++			logger.Notice( "Android surface resolution synced: %dx%d (aspect %.3f)", w, h, windowConfig.displayAspect );
++		}
++#endif
+ 	}
+ 	else
+ 	{
+@@ -1103,36 +1118,26 @@ static rserr_t GLimp_SetModeAndResolution( const int mode )
+ static rserr_t GLimp_ValidateBestContext(
+ 	const int GLEWmajor, glConfiguration &bestValidatedConfiguration, glConfiguration& extendedValidationConfiguration )
+ {
+-	/* We iterate known OpenGL versions from highest to lowest,
+-	iterating core profiles first, then compatibility profile,
+-	iterating 24-bit display first, then 16-bit.
+-
+-	Once we get a core profile working, we stop and attempt
+-	to use 3.2 core whatever the highest version we validated.
+-	The 3.2 is the oldest version with core profile, meaning
+-	every extension not in 3.2 code are expected to be loaded
+-	explicitely. This may make extension loading more predictable.
+-
+-	For debugging and knowledge purpose we log the best supported
+-	version even if we're not gonna use it.
+-
+-	User can request explicit version or profile with related cvars.
+-
+-	We test down to the lowest known OpenGL version so we can provide
+-	useful and precise error message when an OpenGL version is too low.
+-
+-	The idea of going from high to low is to make the engine load fast
+-	on actual hardware likely to support highest core profile version,
+-	then spend more time on more rarest configuration. The highest
+-	loading time affects hardware and related drivers that can't run
+-	then engine anyway.
+-
+-	For known OpenGL version,
+-	see https://en.wikipedia.org/wiki/OpenGL#Version_history
+-
+-	For information about core, compatibility and forward profiles,
+-	see https://www.khronos.org/opengl/wiki/OpenGL_Context */
++#ifdef DAEMON_GLES
++	Q_UNUSED( GLEWmajor );
++	glConfiguration glesConfig;
++	glesConfig.major = 3;
++	glesConfig.minor = 2;
++	glesConfig.profile = glProfile::CORE;
++	glesConfig.colorBits = 24;
+ 
++	if ( !GLimp_RecreateWindowWhenChange( true, false, glesConfig ) )
++	{
++		return rserr_t::RSERR_INVALID_MODE;
++	}
++	if ( !GLimp_CreateContext( glesConfig ) )
++	{
++		return rserr_t::RSERR_MISSING_GL;
++	}
++	bestValidatedConfiguration = glesConfig;
++	extendedValidationConfiguration = glesConfig;
++	return rserr_t::RSERR_OK;
++#else
+ 	struct {
+ 		int major;
+ 		int minor;
+@@ -1212,6 +1217,7 @@ static rserr_t GLimp_ValidateBestContext(
+ 	}
+ 
+ 	return rserr_t::RSERR_OLD_GL;
++#endif
+ }
+ 
+ static glConfiguration GLimp_ApplyCustomOptions( const int GLEWmajor, const glConfiguration &bestConfiguration )
+@@ -1355,16 +1361,14 @@ static void GLimp_RegisterConfiguration( const glConfiguration& highestConfigura
+ 		already have happened. */
+ 		GL_CheckErrors();
+ 
++#ifdef DAEMON_GLES
++		glConfig.glCoreProfile = true;
++		logger.Debug( "Provided OpenGL ES context (treating as core profile)." );
++#else
+ 		// Check if we have a core profile.
+ 		int profileBit;
+ 		glGetIntegerv( GL_CONTEXT_PROFILE_MASK, &profileBit );
+ 
+-		/* OpenGL implementations not supporting core profile like the ones only
+-		implementing OpenGL version older than 3.2 may raise a GL_INVALID_ENUM
+-		error while implementations supporting core profile may not raise the
+-		error when forcing an OpenGL version older than 3.2, so we better want
+-		to catch and silence this expected error. */
+-
+ 		if ( glGetError() != GL_NO_ERROR )
+ 		{
+ 			glConfig.glCoreProfile = false;
+@@ -1390,6 +1394,7 @@ static void GLimp_RegisterConfiguration( const glConfiguration& highestConfigura
+ 			logger.Debug( "Provided OpenGL context uses %s profile.",
+ 			providedProfileName );
+ 		}
++#endif
+ 	}
+ 
+ 	{
+@@ -1410,17 +1415,31 @@ static void GLimp_RegisterConfiguration( const glConfiguration& highestConfigura
+ 	}
+ 
+ 	{
+-		int GLmajor, GLminor;
+-		if ( 2 != sscanf( ( const char * ) glGetString( GL_VERSION ), "%d.%d", &GLmajor, &GLminor ) )
++		int GLmajor = 3, GLminor = 2;
++		const char *verStr = ( const char * ) glGetString( GL_VERSION );
++#ifdef DAEMON_GLES
++		if ( !verStr || ( 2 != sscanf( verStr, "OpenGL ES %d.%d", &GLmajor, &GLminor ) &&
++		                  2 != sscanf( verStr, "%d.%d", &GLmajor, &GLminor ) ) )
++		{
++			logger.Warn( "Unexpected OpenGL ES version string '%s', assuming 3.2", verStr ? verStr : "null" );
++			GLmajor = 3;
++			GLminor = 2;
++		}
++#else
++		if ( 2 != sscanf( verStr, "%d.%d", &GLmajor, &GLminor ) )
+ 		{
+ 			Sys::Error( "Indecipherable GL_VERSION" );
+ 		}
++#endif
+ 
+ 		glConfig.glMajor = GLmajor;
+ 		glConfig.glMinor = GLminor;
+ 	}
+ 
+ 	// CONTEXT_FLAGS and forward compatibility were added in OpenGL 3.0
++#ifdef DAEMON_GLES
++	glConfig.glForwardCompatibleContext = false;
++#else
+ 	if ( glConfig.glMajor >= 3 )
+ 	{
+ 		// Check if context is forward compatible.
+@@ -1442,6 +1461,7 @@ static void GLimp_RegisterConfiguration( const glConfiguration& highestConfigura
+ 	{
+ 		glConfig.glForwardCompatibleContext = false;
+ 	}
++#endif
+ 
+ 	// Get our config strings.
+ 	Q_strncpyz( glConfig.vendor_string, ( char * ) glGetString( GL_VENDOR ), sizeof( glConfig.vendor_string ) );
+@@ -1504,6 +1524,9 @@ static rserr_t GLimp_CheckOpenGLVersion( const glConfiguration &requestedConfigu
+ 
+ static void GLimp_CheckGLEW( const glConfiguration &requestedConfiguration )
+ {
++#ifdef DAEMON_GLES
++	Q_UNUSED( requestedConfiguration );
++#else
+ 	GLenum glewResult = glewInit();
+ 
+ #ifdef GLEW_ERROR_NO_GLX_DISPLAY
+@@ -1523,6 +1546,7 @@ static void GLimp_CheckGLEW( const glConfiguration &requestedConfiguration )
+ 			glewGetErrorString( glewResult ),
+ 			ContextDescription( requestedConfiguration ) );
+ 	}
++#endif
+ }
+ 
+ // We should make sure every workaround returns false if restart already happened.
+@@ -1587,8 +1611,9 @@ static rserr_t GLimp_SetMode( const int mode, const bool fullscreen, const bool
+ {
+ 	logger.Notice("Initializing OpenGL display" );
+ 
+-	int GLEWmajor;
++	int GLEWmajor = 2;
+ 
++#ifndef DAEMON_GLES
+ 	{
+ 		const GLubyte * glewVersion = glewGetString( GLEW_VERSION );
+ 
+@@ -1604,6 +1629,7 @@ static rserr_t GLimp_SetMode( const int mode, const bool fullscreen, const bool
+ 			logger.Warn( "GLEW version < 2.0.0 doesn't support OpenGL core profiles." );
+ 		}
+ 	}
++#endif
+ 
+ 	{
+ 		rserr_t err = GLimp_SetModeAndResolution( mode );
+@@ -2013,6 +2039,121 @@ glFboShim_t GL_fboShim;
+ 
+ static void GLimp_InitExtensions()
+ {
++#ifdef DAEMON_GLES
++	logger.Notice("Initializing OpenGL ES 3.2 extensions" );
++
++	glConfig.glEnabledExtensionsString = std::string();
++	glConfig.glMissingExtensionsString = std::string();
++
++	if ( r_khr_debug.Get() && r_glDebugProfile.Get() )
++	{
++		glDebugMessageCallback( (GLDEBUGPROC)GLimp_DebugCallback, nullptr );
++		glEnable( GL_DEBUG_OUTPUT_SYNCHRONOUS );
++	}
++
++	const char *glslStr = ( const char * ) glGetString( GL_SHADING_LANGUAGE_VERSION );
++	Q_strncpyz( glConfig.shadingLanguageVersionString, glslStr ? glslStr : "OpenGL ES GLSL ES 3.20",
++				sizeof( glConfig.shadingLanguageVersionString ) );
++	int majorVersion = 3, minorVersion = 20;
++	if ( !glslStr || ( sscanf( glslStr, "OpenGL ES GLSL ES %d.%d", &majorVersion, &minorVersion ) != 2 &&
++	                   sscanf( glslStr, "%d.%d", &majorVersion, &minorVersion ) != 2 ) )
++	{
++		majorVersion = 3;
++		minorVersion = 20;
++	}
++	if ( minorVersion < 10 ) minorVersion *= 10;
++	glConfig.shadingLanguageVersion = majorVersion * 100 + minorVersion;
++	logger.Notice("...using shading language version %i (%s)", glConfig.shadingLanguageVersion, glConfig.shadingLanguageVersionString );
++
++	glGetIntegerv( GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &glConfig.maxTextureUnits );
++	glGetIntegerv( GL_MAX_TEXTURE_SIZE, &glConfig.maxTextureSize );
++	glGetIntegerv( GL_MAX_3D_TEXTURE_SIZE, &glConfig.max3DTextureSize );
++	glGetIntegerv( GL_MAX_CUBE_MAP_TEXTURE_SIZE, &glConfig.maxCubeMapTextureSize );
++	glGetIntegerv( GL_MAX_COLOR_TEXTURE_SAMPLES, &glConfig.maxColorTextureSamples );
++	glGetIntegerv( GL_MAX_DEPTH_TEXTURE_SAMPLES, &glConfig.maxDepthTextureSamples );
++	glGetIntegerv( GL_MAX_COLOR_ATTACHMENTS, &glConfig.maxColorAttachments );
++	glGetIntegerv( GL_MAX_DRAW_BUFFERS, &glConfig.maxDrawBuffers );
++
++	auto hasExt = []( const char *ext ) -> bool {
++		return glConfig.glExtensionsString.find( ext ) != std::string::npos;
++	};
++
++	glFboSetArb();
++
++	glConfig.textureHalfFloatAvailable = r_arb_half_float_pixel.Get();
++	glConfig.textureFloatAvailable = r_ext_texture_float.Get() && hasExt( "GL_EXT_color_buffer_float" );
++	glConfig.gpuShader4Available = r_ext_gpu_shader4.Get();
++	glConfig.gpuShader5Available = false;
++	glConfig.textureIntegerAvailable = r_ext_texture_integer.Get() && glConfig.gpuShader4Available;
++	glConfig.textureRGAvailable = r_ext_texture_rg.Get();
++	glConfig.textureGatherAvailable = r_arb_texture_gather.Get();
++
++	glConfig.textureCompression = hasExt( "GL_EXT_texture_compression_s3tc" ) ? textureCompression_t::TC_S3TC : textureCompression_t::TC_NONE;
++	glConfig.textureCompressionRGTCAvailable = hasExt( "GL_EXT_texture_compression_rgtc" );
++
++	glConfig.textureAnisotropyAvailable = false;
++	glConfig.textureAnisotropy = 0.0f;
++	if ( hasExt( "GL_EXT_texture_filter_anisotropic" ) && r_ext_texture_filter_anisotropic.Get() > 0 )
++	{
++		glGetFloatv( GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &glConfig.maxTextureAnisotropy );
++		glConfig.textureAnisotropyAvailable = true;
++		glConfig.textureAnisotropy = std::max( std::min( r_ext_texture_filter_anisotropic.Get(), glConfig.maxTextureAnisotropy ), 1.0f );
++	}
++
++	glConfig.halfFloatVertexAvailable = r_arb_half_float_vertex.Get();
++	glConfig.drawBuffersAvailable = r_ext_draw_buffers.Get();
++
++	// Disable GL program binary caching on GLES: Adreno drivers frequently hang or
++	// corrupt merged vertex shaders when reloading cached glProgramBinary blobs.
++	glConfig.getProgramBinaryAvailable = false;
++
++	glConfig.bufferStorageAvailable = false;
++	glConfig.uniformBufferObjectAvailable = r_arb_uniform_buffer_object.Get();
++	glConfig.mapBufferRangeAvailable = false;
++	glConfig.samplerObjectsAvailable = r_arb_sampler_objects.Get();
++	glConfig.syncAvailable = r_arb_sync.Get();
++	glConfig.textureBarrierAvailable = false;
++	glConfig.computeShaderAvailable = false;
++	glConfig.bindlessTexturesAvailable = false;
++	glConfig.usingBindlessTextures = false;
++	glConfig.shaderDrawParametersAvailable = false;
++	glConfig.SSBOAvailable = false;
++	glConfig.multiDrawIndirectAvailable = false;
++	glConfig.shadingLanguage420PackAvailable = false;
++	glConfig.explicitUniformLocationAvailable = false;
++	glConfig.shaderImageLoadStoreAvailable = false;
++	glConfig.shaderAtomicCountersAvailable = false;
++	glConfig.shaderAtomicCounterOpsAvailable = false;
++	glConfig.indirectParametersAvailable = false;
++	glConfig.directStateAccessAvailable = false;
++	glConfig.vertexAttribBindingAvailable = false;
++	glConfig.geometryCacheAvailable = false;
++	glConfig.pushBufferAvailable = false;
++	glConfig.materialSystemAvailable = false;
++	glConfig.usingMaterialSystem = false;
++	glConfig.shaderSubgroupAvailable = false;
++	glConfig.shaderSubgroupBasicAvailable = false;
++	glConfig.shaderSubgroupVoteAvailable = false;
++	glConfig.shaderSubgroupArithmeticAvailable = false;
++	glConfig.shaderSubgroupBallotAvailable = false;
++	glConfig.shaderSubgroupShuffleAvailable = false;
++	glConfig.shaderSubgroupShuffleRelativeAvailable = false;
++	glConfig.shaderSubgroupQuadAvailable = false;
++
++	glGetIntegerv( GL_MAX_VERTEX_UNIFORM_COMPONENTS, &glConfig.maxVertexUniforms );
++	glGetIntegerv( GL_MAX_VERTEX_ATTRIBS, &glConfig.maxVertexAttribs );
++	if ( glConfig.uniformBufferObjectAvailable )
++	{
++		glGetIntegerv( GL_MAX_UNIFORM_BLOCK_SIZE, &glConfig.maxUniformBlockSize );
++	}
++
++	// Each bone in vertexSkinning_vp.glsl uses 2 vec4s (8 floats), not a 4x4 matrix (16 floats).
++	int reservedComponents = 256;
++	glConfig.maxVertexSkinningBones = Math::Clamp( ( glConfig.maxVertexUniforms - reservedComponents ) / 8, 0, MAX_BONES );
++	glConfig.vboVertexSkinningAvailable = r_vboVertexSkinning->integer && ( glConfig.maxVertexSkinningBones >= 12 );
++
++	GL_CheckErrors();
++#else
+ 	logger.Notice("Initializing OpenGL extensions" );
+ 
+ 	Cvar::Latch( r_arb_bindless_texture );
+@@ -2677,6 +2818,7 @@ static void GLimp_InitExtensions()
+ 	glConfig.vboVertexSkinningAvailable = r_vboVertexSkinning->integer && ( ( glConfig.maxVertexSkinningBones >= 12 ) ? true : false );
+ 
+ 	GL_CheckErrors();
++#endif // DAEMON_GLES
+ }
+ 
+ static void GLimp_EnableAvailableFeatures()
+@@ -3215,12 +3357,21 @@ void GLimp_LogComment_( std::string comment )
+ 
+ 	Q_snprintf( buf, sizeof( buf ), "%s\n", comment.c_str() );
+ 
++#ifdef DAEMON_GLES
++	glDebugMessageInsert(
++		GL_DEBUG_SOURCE_APPLICATION,
++		GL_DEBUG_TYPE_OTHER,
++		0,
++		GL_DEBUG_SEVERITY_MEDIUM,
++		strlen( buf ), buf );
++#else
+ 	glDebugMessageInsertARB(
+ 		GL_DEBUG_SOURCE_APPLICATION_ARB,
+ 		GL_DEBUG_TYPE_OTHER_ARB,
+ 		0,
+ 		GL_DEBUG_SEVERITY_MEDIUM_ARB,
+ 		strlen( buf ), buf );
++#endif
+ }
+ 
+ class SetWindowOriginCmd : public Cmd::StaticCmd
+diff --git a/src/engine/sys/sdl_input.cpp b/src/engine/sys/sdl_input.cpp
+index fb9a0c8..25ea5d8 100644
+--- a/src/engine/sys/sdl_input.cpp
++++ b/src/engine/sys/sdl_input.cpp
+@@ -35,6 +35,11 @@ Maryland 20850 USA.
+ #include "common/Common.h"
+ 
+ #include <SDL3/SDL.h>
++#ifdef __ANDROID__
++#include <jni.h>
++#include <atomic>
++#include <mutex>
++#endif
+ #include "client/client.h"
+ #include "client/key_identification.h"
+ #include "qcommon/q_unicode.h"
+@@ -432,6 +437,29 @@ static bool MouseModeAllowed( MouseMode mode )
+ /*
+  * Enables or disables the cursor
+  */
++#ifdef __ANDROID__
++static void AndroidSetGameplayHudVisible( bool visible )
++{
++	JNIEnv* env = static_cast<JNIEnv*>( SDL_GetAndroidJNIEnv() );
++	jobject activity = static_cast<jobject>( SDL_GetAndroidActivity() );
++	if ( env && activity )
++	{
++		jclass cls = env->GetObjectClass( activity );
++		if ( cls )
++		{
++			jmethodID mid = env->GetStaticMethodID( cls, "setGameplayHudVisible", "(Z)V" );
++			if ( mid )
++			{
++				env->CallStaticVoidMethod( cls, mid, visible ? JNI_TRUE : JNI_FALSE );
++			}
++			if ( env->ExceptionCheck() ) env->ExceptionClear();
++			env->DeleteLocalRef( cls );
++		}
++		env->DeleteLocalRef( activity );
++	}
++}
++#endif
++
+ void IN_SetMouseMode(MouseMode newMode)
+ {
+ 	if ( in_nograb.Get() && newMode == MouseMode::Deltas )
+@@ -480,6 +508,9 @@ void IN_SetMouseMode(MouseMode newMode)
+ 		}
+ 
+ 		mouse_mode = newMode;
++#ifdef __ANDROID__
++		AndroidSetGameplayHudVisible( mouse_mode == MouseMode::Deltas );
++#endif
+ 	}
+ #ifdef __APPLE__
+ 	// This prevents the system cursor from disappearing in the loading screen
+@@ -1057,6 +1088,174 @@ static std::unordered_map<int, Keyboard::Key> downKeys;
+ IN_ProcessEvents
+ ===============
+ */
++#ifdef __ANDROID__
++struct AndroidTouchState {
++	static constexpr int kNumButtons = 10;
++
++	std::mutex layoutMutex;
++	std::atomic<bool> editMode{ false };
++	std::atomic<float> sensitivity{ 2.5f };
++
++	SDL_FingerID moveFinger = 0;
++	bool moveActive = false;
++	bool autoSprinting = false;
++	float moveZoneX = 0.14f;
++	float moveZoneY = 0.74f;
++	float moveRadius = 0.145f;
++	float moveOriginX = 0.14f;
++	float moveOriginY = 0.74f;
++
++	SDL_FingerID lookFinger = 0;
++	bool lookActive = false;
++	float lookAccumX = 0.0f;
++	float lookAccumY = 0.0f;
++
++	SDL_FingerID uiFinger = 0;
++	bool uiActive = false;
++
++	int mouse1HoldCount = 0;
++
++	struct VirtualButton {
++		float cx, cy, radius;
++		Keyboard::Key key1;
++		Keyboard::Key key2;
++		bool hasKey2;
++		bool allowAimDrag;
++		bool isMouse1;
++		SDL_FingerID finger;
++		bool down;
++		float aimAccumX;
++		float aimAccumY;
++	};
++	VirtualButton buttons[kNumButtons] = {
++		// 0: ESC
++		{ 0.06f, 0.11f, 0.055f, Keyboard::Key(K_ESCAPE), Keyboard::Key(K_ESCAPE), false, false, false, 0, false, 0.0f, 0.0f },
++		// 1: FIRE (Right shoot + drag-to-aim simultaneously like PUBG/COD Mobile!)
++		{ 0.86f, 0.74f, 0.088f, Keyboard::Key(K_MOUSE1), Keyboard::Key(K_MOUSE1), false, true,  true,  0, false, 0.0f, 0.0f },
++		// 2: ALT (Secondary fire / scope + drag-to-aim)
++		{ 0.74f, 0.82f, 0.068f, Keyboard::Key(K_MOUSE2), Keyboard::Key(K_MOUSE2), false, true,  false, 0, false, 0.0f, 0.0f },
++		// 3: JUMP (SDL_SCANCODE_SPACE + ' ')
++		{ 0.90f, 0.48f, 0.072f, Keyboard::Key::FromCharacter(' '), Keyboard::Key::FromScancode(SDL_SCANCODE_SPACE), true, false, false, 0, false, 0.0f, 0.0f },
++		// 4: REL (Reload)
++		{ 0.76f, 0.60f, 0.062f, Keyboard::Key::FromCharacter('r'), Keyboard::Key::FromScancode(SDL_SCANCODE_R), true, false, false, 0, false, 0.0f, 0.0f },
++		// 5: USE (Activate / Build / Use)
++		{ 0.88f, 0.26f, 0.062f, Keyboard::Key::FromCharacter('e'), Keyboard::Key::FromScancode(SDL_SCANCODE_E), true, false, false, 0, false, 0.0f, 0.0f },
++		// 6: FIRE2 (Left-side fire button for shooting while aiming freely on right!)
++		{ 0.13f, 0.42f, 0.068f, Keyboard::Key(K_MOUSE1), Keyboard::Key(K_MOUSE1), false, false, true,  0, false, 0.0f, 0.0f },
++		// 7: DUCK (Crouch / Wallwalk / Dodge)
++		{ 0.77f, 0.39f, 0.060f, Keyboard::Key::FromScancode(SDL_SCANCODE_LCTRL), Keyboard::Key::FromScancode(SDL_SCANCODE_LCTRL), false, false, false, 0, false, 0.0f, 0.0f },
++		// 8: WPN (Next weapon / cycle weapons)
++		{ 0.63f, 0.83f, 0.056f, Keyboard::Key(K_MWHEELDOWN), Keyboard::Key(K_MWHEELDOWN), false, false, false, 0, false, 0.0f, 0.0f },
++		// 9: BUY (Armory Buy / Alien Evolve menu)
++		{ 0.23f, 0.11f, 0.055f, Keyboard::Key::FromCharacter('b'), Keyboard::Key::FromScancode(SDL_SCANCODE_B), true, false, false, 0, false, 0.0f, 0.0f },
++	};
++
++	void SetAutoSprint( bool enable ) {
++		if ( autoSprinting != enable ) {
++			autoSprinting = enable;
++			QueueKeyEvent( Keyboard::Key::FromScancode( SDL_SCANCODE_LSHIFT ), enable );
++		}
++	}
++
++	void ResetMove() {
++		moveActive = false;
++		moveFinger = 0;
++		SetAutoSprint( false );
++		Com_QueueEvent( Util::make_unique<Sys::JoystickEvent>( Util::ordinal( joystickAxis_t::AXIS_SIDE ), 0 ) );
++		Com_QueueEvent( Util::make_unique<Sys::JoystickEvent>( Util::ordinal( joystickAxis_t::AXIS_FORWARD ), 0 ) );
++	}
++
++	void SendButton( VirtualButton& b, bool pressed ) {
++		if ( b.isMouse1 ) {
++			if ( pressed ) {
++				if ( ++mouse1HoldCount == 1 ) {
++					QueueKeyEvent( K_MOUSE1, true );
++				}
++			} else {
++				if ( mouse1HoldCount > 0 && --mouse1HoldCount == 0 ) {
++					QueueKeyEvent( K_MOUSE1, false );
++				}
++			}
++			return;
++		}
++		if ( b.hasKey2 ) {
++			QueueKeyEvent( b.key1, b.key2, pressed, false );
++		} else {
++			QueueKeyEvent( b.key1, pressed );
++		}
++	}
++
++	void ReleaseAll() {
++		for ( int i = 0; i < kNumButtons; ++i ) {
++			if ( buttons[i].down ) {
++				buttons[i].down = false;
++				buttons[i].finger = 0;
++				buttons[i].aimAccumX = 0.0f;
++				buttons[i].aimAccumY = 0.0f;
++				SendButton( buttons[i], false );
++			}
++		}
++		if ( uiActive ) {
++			uiActive = false;
++			uiFinger = 0;
++			QueueKeyEvent( K_MOUSE1, false );
++		}
++		if ( moveActive || autoSprinting ) {
++			ResetMove();
++		}
++		lookActive = false;
++		lookFinger = 0;
++		lookAccumX = 0.0f;
++		lookAccumY = 0.0f;
++	}
++};
++static AndroidTouchState androidTouch;
++
++static bool AndroidTouchHitButton( const AndroidTouchState::VirtualButton& b, float nx, float ny, float aspect )
++{
++	float dx = ( nx - b.cx ) * aspect;
++	float dy = ( ny - b.cy );
++	float r = b.radius * 1.18f;
++	return ( dx * dx + dy * dy ) <= ( r * r );
++}
++
++extern "C" JNIEXPORT void JNICALL
++Java_net_unvanquished_android_UnvanquishedActivity_nativeSetTouchLayout(
++	JNIEnv* env, jclass, jfloatArray arr )
++{
++	if ( !arr ) return;
++	jsize len = env->GetArrayLength( arr );
++	if ( len < ( AndroidTouchState::kNumButtons + 1 ) * 3 ) return;
++	jfloat vals[( AndroidTouchState::kNumButtons + 1 ) * 3];
++	env->GetFloatArrayRegion( arr, 0, ( AndroidTouchState::kNumButtons + 1 ) * 3, vals );
++
++	std::lock_guard<std::mutex> lock( androidTouch.layoutMutex );
++	for ( int i = 0; i < AndroidTouchState::kNumButtons; ++i ) {
++		androidTouch.buttons[i].cx = Math::Clamp( vals[i * 3 + 0], 0.02f, 0.98f );
++		androidTouch.buttons[i].cy = Math::Clamp( vals[i * 3 + 1], 0.04f, 0.96f );
++		androidTouch.buttons[i].radius = Math::Clamp( vals[i * 3 + 2], 0.035f, 0.22f );
++	}
++	int m = AndroidTouchState::kNumButtons * 3;
++	androidTouch.moveZoneX = Math::Clamp( vals[m + 0], 0.05f, 0.95f );
++	androidTouch.moveZoneY = Math::Clamp( vals[m + 1], 0.05f, 0.95f );
++	androidTouch.moveRadius = Math::Clamp( vals[m + 2], 0.08f, 0.26f );
++}
++
++extern "C" JNIEXPORT void JNICALL
++Java_net_unvanquished_android_UnvanquishedActivity_nativeSetHudEditMode(
++	JNIEnv*, jclass, jboolean editing )
++{
++	androidTouch.editMode.store( editing != JNI_FALSE );
++}
++
++extern "C" JNIEXPORT void JNICALL
++Java_net_unvanquished_android_UnvanquishedActivity_nativeSetSensitivity(
++	JNIEnv*, jclass, jfloat sens )
++{
++	androidTouch.sensitivity.store( Math::Clamp( static_cast<float>( sens ), 0.4f, 10.0f ) );
++}
++#endif
++
+ static void IN_ProcessEvents( bool dropInput )
+ {
+ 	using Keyboard::Key;
+@@ -1069,11 +1268,217 @@ static void IN_ProcessEvents( bool dropInput )
+ 	//       pressing the key to open it.
+ 	bool lastEventWasConsoleKeyDown = false;
+ 
++#ifdef __ANDROID__
++	if ( androidTouch.editMode.load() )
++	{
++		androidTouch.ReleaseAll();
++	}
++#endif
++
+ 	SDL_Event e;
+ 	while ( SDL_PollEvent( &e ) )
+ 	{
+ 		switch ( e.type )
+ 		{
++#ifdef __ANDROID__
++			case SDL_EVENT_FINGER_DOWN:
++				if ( !dropInput && !androidTouch.editMode.load() )
++				{
++					std::lock_guard<std::mutex> lock( androidTouch.layoutMutex );
++					int w = 1280, h = 720;
++					SDL_GetWindowSize( window, &w, &h );
++					float aspect = ( h > 0 ) ? ( float( w ) / float( h ) ) : 1.777f;
++					float nx = e.tfinger.x;
++					float ny = e.tfinger.y;
++					SDL_FingerID fid = e.tfinger.fingerID;
++
++					// Always allow ESC button in both UI and gameplay
++					if ( !androidTouch.buttons[0].down && AndroidTouchHitButton( androidTouch.buttons[0], nx, ny, aspect ) )
++					{
++						androidTouch.buttons[0].down = true;
++						androidTouch.buttons[0].finger = fid;
++						androidTouch.SendButton( androidTouch.buttons[0], true );
++						break;
++					}
++
++					if ( mouse_mode != MouseMode::Deltas )
++					{
++						// Menu / UI mode: direct touch cursor + primary click
++						androidTouch.uiActive = true;
++						androidTouch.uiFinger = fid;
++						Com_QueueEvent( Util::make_unique<Sys::MousePosEvent>( int( nx * w ), int( ny * h ) ) );
++						QueueKeyEvent( K_MOUSE1, true );
++					}
++					else
++					{
++						// FPS gameplay mode: check virtual action buttons first
++						bool hitBtn = false;
++						for ( int i = 1; i < AndroidTouchState::kNumButtons; ++i )
++						{
++							if ( !androidTouch.buttons[i].down && AndroidTouchHitButton( androidTouch.buttons[i], nx, ny, aspect ) )
++							{
++								androidTouch.buttons[i].down = true;
++								androidTouch.buttons[i].finger = fid;
++								androidTouch.buttons[i].aimAccumX = 0.0f;
++								androidTouch.buttons[i].aimAccumY = 0.0f;
++								androidTouch.SendButton( androidTouch.buttons[i], true );
++								hitBtn = true;
++								break;
++							}
++						}
++						if ( hitBtn ) break;
++
++						// Movement pad zone (centered around customizable MOVE pad or left-lower screen)
++						float mdx = ( nx - androidTouch.moveZoneX ) * aspect;
++						float mdy = ( ny - androidTouch.moveZoneY );
++						float moveHitR = androidTouch.moveRadius * 1.65f;
++						bool inMoveZone = ( mdx * mdx + mdy * mdy ) <= ( moveHitR * moveHitR )
++							|| ( nx < 0.36f && ny > 0.45f );
++
++						if ( inMoveZone && !androidTouch.moveActive )
++						{
++							androidTouch.moveActive = true;
++							androidTouch.moveFinger = fid;
++							androidTouch.moveOriginX = nx;
++							androidTouch.moveOriginY = ny;
++						}
++						else if ( !androidTouch.lookActive )
++						{
++							// Free screen region: 360 camera look
++							androidTouch.lookActive = true;
++							androidTouch.lookFinger = fid;
++							androidTouch.lookAccumX = 0.0f;
++							androidTouch.lookAccumY = 0.0f;
++						}
++					}
++				}
++				break;
++
++			case SDL_EVENT_FINGER_MOTION:
++				if ( !dropInput && !androidTouch.editMode.load() )
++				{
++					std::lock_guard<std::mutex> lock( androidTouch.layoutMutex );
++					int w = 1280, h = 720;
++					SDL_GetWindowSize( window, &w, &h );
++					float aspect = ( h > 0 ) ? ( float( w ) / float( h ) ) : 1.777f;
++					SDL_FingerID fid = e.tfinger.fingerID;
++
++					if ( mouse_mode != MouseMode::Deltas )
++					{
++						if ( androidTouch.uiActive && fid == androidTouch.uiFinger )
++						{
++							Com_QueueEvent( Util::make_unique<Sys::MousePosEvent>( int( e.tfinger.x * w ), int( e.tfinger.y * h ) ) );
++						}
++					}
++					else
++					{
++						const float lookScale = 1800.0f * ( androidTouch.sensitivity.load() / 2.5f );
++
++						// Check aim-while-firing drag on FIRE / ALT buttons!
++						bool handledAimBtn = false;
++						for ( int i = 1; i < AndroidTouchState::kNumButtons; ++i )
++						{
++							auto& b = androidTouch.buttons[i];
++							if ( b.down && b.allowAimDrag && b.finger == fid )
++							{
++								b.aimAccumX += e.tfinger.dx * aspect * lookScale;
++								b.aimAccumY += e.tfinger.dy * lookScale;
++								int dx = int( b.aimAccumX );
++								int dy = int( b.aimAccumY );
++								if ( dx != 0 || dy != 0 )
++								{
++									b.aimAccumX -= float( dx );
++									b.aimAccumY -= float( dy );
++									Com_QueueEvent( Util::make_unique<Sys::MouseEvent>( dx, dy ) );
++								}
++								handledAimBtn = true;
++								break;
++							}
++						}
++						if ( handledAimBtn ) break;
++
++						if ( androidTouch.moveActive && fid == androidTouch.moveFinger )
++						{
++							// Aspect-corrected circular virtual stick with radial deadzone + auto-sprint
++							float stickRadius = androidTouch.moveRadius;
++							constexpr float kDeadzone = 0.12f;
++							float rx = ( e.tfinger.x - androidTouch.moveOriginX ) * aspect / stickRadius;
++							float ry = ( e.tfinger.y - androidTouch.moveOriginY ) / stickRadius;
++							float len = std::sqrt( rx * rx + ry * ry );
++							float sx = 0.0f;
++							float sy = 0.0f;
++							if ( len > kDeadzone )
++							{
++								float mag = Math::Clamp( ( len - kDeadzone ) / ( 1.0f - kDeadzone ), 0.0f, 1.0f );
++								sx = ( rx / len ) * mag;
++								sy = ( ry / len ) * mag;
++							}
++							// Auto-sprint when pushing stick to outer rim (forward/diagonal)
++							if ( len >= 0.88f && sy < -0.35f )
++							{
++								androidTouch.SetAutoSprint( true );
++							}
++							else if ( len < 0.76f || sy >= -0.20f )
++							{
++								androidTouch.SetAutoSprint( false );
++							}
++							Com_QueueEvent( Util::make_unique<Sys::JoystickEvent>( Util::ordinal( joystickAxis_t::AXIS_SIDE ), int( sx * 127.0f ) ) );
++							Com_QueueEvent( Util::make_unique<Sys::JoystickEvent>( Util::ordinal( joystickAxis_t::AXIS_FORWARD ), int( -sy * 127.0f ) ) );
++						}
++						else if ( androidTouch.lookActive && fid == androidTouch.lookFinger )
++						{
++							// Aspect- and resolution-independent look with live sensitivity + sub-pixel accumulator
++							androidTouch.lookAccumX += e.tfinger.dx * aspect * lookScale;
++							androidTouch.lookAccumY += e.tfinger.dy * lookScale;
++							int dx = int( androidTouch.lookAccumX );
++							int dy = int( androidTouch.lookAccumY );
++							if ( dx != 0 || dy != 0 )
++							{
++								androidTouch.lookAccumX -= float( dx );
++								androidTouch.lookAccumY -= float( dy );
++								Com_QueueEvent( Util::make_unique<Sys::MouseEvent>( dx, dy ) );
++							}
++						}
++					}
++				}
++				break;
++
++			case SDL_EVENT_FINGER_UP:
++			case SDL_EVENT_FINGER_CANCELED:
++				{
++					std::lock_guard<std::mutex> lock( androidTouch.layoutMutex );
++					SDL_FingerID fid = e.tfinger.fingerID;
++					for ( int i = 0; i < AndroidTouchState::kNumButtons; ++i )
++					{
++						if ( androidTouch.buttons[i].down && androidTouch.buttons[i].finger == fid )
++						{
++							androidTouch.buttons[i].down = false;
++							androidTouch.buttons[i].finger = 0;
++							androidTouch.buttons[i].aimAccumX = 0.0f;
++							androidTouch.buttons[i].aimAccumY = 0.0f;
++							androidTouch.SendButton( androidTouch.buttons[i], false );
++						}
++					}
++					if ( androidTouch.uiActive && fid == androidTouch.uiFinger )
++					{
++						androidTouch.uiActive = false;
++						androidTouch.uiFinger = 0;
++						QueueKeyEvent( K_MOUSE1, false );
++					}
++					if ( androidTouch.moveActive && fid == androidTouch.moveFinger )
++					{
++						androidTouch.ResetMove();
++					}
++					if ( androidTouch.lookActive && fid == androidTouch.lookFinger )
++					{
++						androidTouch.lookActive = false;
++						androidTouch.lookFinger = 0;
++						androidTouch.lookAccumX = 0.0f;
++						androidTouch.lookAccumY = 0.0f;
++					}
++				}
++				break;
++#endif
+ 			case SDL_EVENT_KEY_DOWN:
+ 				if ( !dropInput )
+ 				{
+@@ -1198,10 +1603,20 @@ static void IN_ProcessEvents( bool dropInput )
+ 				}
+ 				break;
+ 
+-			case SDL_EVENT_WINDOW_MINIMIZED:    Cvar_SetValue( "com_minimized", 1 ); break;
++			case SDL_EVENT_WINDOW_MINIMIZED:
++				Cvar_SetValue( "com_minimized", 1 );
++#ifdef __ANDROID__
++				androidTouch.ReleaseAll();
++#endif
++				break;
+ 			case SDL_EVENT_WINDOW_RESTORED:
+ 			case SDL_EVENT_WINDOW_MAXIMIZED:    Cvar_SetValue( "com_minimized", 0 ); break;
+-			case SDL_EVENT_WINDOW_FOCUS_LOST:   Cvar_SetValue( "com_unfocused", 1 ); break;
++			case SDL_EVENT_WINDOW_FOCUS_LOST:
++				Cvar_SetValue( "com_unfocused", 1 );
++#ifdef __ANDROID__
++				androidTouch.ReleaseAll();
++#endif
++				break;
+ 			case SDL_EVENT_WINDOW_FOCUS_GAINED:
+ 
+ 				Cvar_SetValue( "com_unfocused", 0 );
+@@ -1214,6 +1629,18 @@ static void IN_ProcessEvents( bool dropInput )
+ 				Cvar_SetValue( "com_minimized", 0 );
+ 
+ 				break;
++#ifdef __ANDROID__
++			case SDL_EVENT_WILL_ENTER_BACKGROUND:
++				Cvar_SetValue( "com_minimized", 1 );
++				Cvar_SetValue( "com_unfocused", 1 );
++				androidTouch.ReleaseAll();
++				break;
++			case SDL_EVENT_DID_ENTER_FOREGROUND:
++				Cvar_SetValue( "com_minimized", 0 );
++				Cvar_SetValue( "com_unfocused", 0 );
++				androidTouch.ReleaseAll();
++				break;
++#endif
+ 			case SDL_EVENT_QUIT:
+ 				Cmd::ExecuteCommand("quit Closed window");
+ 				break;
+@@ -1301,13 +1728,20 @@ void IN_Init( void *windowData )
+ 
+ 	Log::Debug( "------- Input Initialization -------" );
+ 
++#ifdef __ANDROID__
++	SDL_SetHint( SDL_HINT_TOUCH_MOUSE_EVENTS, "0" );
++#else
+ 	SDL_StartTextInput( window );
++#endif
+ 	IN_SetMouseMode( MouseMode::SystemCursor );
+ 
+ 	appState = SDL_GetWindowFlags( window );
+ 	Cvar_SetValue( "com_unfocused", !( appState & SDL_WINDOW_INPUT_FOCUS ) );
+ 	Cvar_SetValue( "com_minimized", ( appState & SDL_WINDOW_MINIMIZED ) );
+ 	IN_InitJoystick();
++#ifdef __ANDROID__
++	Cvar::SetValueForce( "in_gameControllerAvailable", "1" );
++#endif
+ 
+ #ifdef __APPLE__
+ 	// We have to act after SDL does. Whoever has the last word wins!

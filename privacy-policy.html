@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hivebreak — Privacy Policy</title>
+  <style>
+    :root {
+      --bg: #0a1019;
+      --card: #111b29;
+      --border: #1f334a;
+      --accent: #00e5ff;
+      --text: #e2ecf5;
+      --muted: #93a8bd;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.9rem;
+      color: var(--accent);
+      letter-spacing: 0.03em;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+    }
+    h2 {
+      margin-top: 0;
+      font-size: 1.15rem;
+      color: var(--accent);
+    }
+    ul {
+      padding-left: 20px;
+      margin: 8px 0 0;
+    }
+    li { margin-bottom: 6px; }
+    code {
+      background: #0b1420;
+      border: 1px solid #1d3047;
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 0.9em;
+      color: #8be9fd;
+    }
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    a:hover { text-decoration: underline; }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-top: 28px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Hivebreak — Privacy Policy</h1>
+      <div class="meta">
+        Application: <strong>Hivebreak</strong> (<code>com.hivebreak.game</code>) &bull;
+        Last Updated: December 28, 2026
+      </div>
+    </header>
+
+    <section>
+      <h2>1. Overview</h2>
+      <p>
+        <strong>Hivebreak</strong> (<code>com.hivebreak.game</code>) is a free-to-play Android ARM64 port based on
+        the open-source game <strong>Unvanquished</strong> and the <strong>Daemon Engine</strong>.
+        The developer does not operate personal user accounts, does not collect your name, address, or phone number,
+        and does not sell your personal information.
+      </p>
+    </section>
+
+    <section>
+      <h2>2. Advertising &amp; Start.io SDK</h2>
+      <p>
+        To support development and keep Hivebreak free, the app integrates the
+        <strong>Start.io (formerly StartApp) Android In-App SDK</strong> (version <code>5.2.6</code>).
+        Ads are displayed only at non-gameplay moments (match end/intermission, disconnecting back to the main menu
+        with a 3-minute cooldown, or when you optionally tap <em>Support Developer (Watch Ad)</em>).
+        No banner ads are overlaid on gameplay controls, and Splash/Return ads are disabled.
+      </p>
+      <p>
+        Start.io may automatically collect device and ad-delivery signals such as your Android Advertising ID
+        (<code>AD_ID</code>), IP address, device model, OS version, network type, approximate location inferred from IP,
+        and ad interaction events to deliver, cap, and measure advertisements.
+      </p>
+      <p>
+        For full details on how Start.io processes data and how to opt out, please review Start.io's Privacy Policy:
+        <a href="https://www.start.io/policy/privacy-policy/" target="_blank" rel="noopener noreferrer">
+          https://www.start.io/policy/privacy-policy/
+        </a>.
+      </p>
+    </section>
+
+    <section>
+      <h2>3. Permissions Used in the APK</h2>
+      <p>The final Android application declares or inherits the following permissions:</p>
+      <ul>
+        <li><code>android.permission.INTERNET</code> — Download official game data (<code>.dpk</code>) packages, connect to multiplayer servers, and fetch ads.</li>
+        <li><code>android.permission.ACCESS_NETWORK_STATE</code> — Check network connectivity before downloading game assets or loading ads.</li>
+        <li><code>com.google.android.gms.permission.AD_ID</code> — Access the Android Advertising ID for Start.io ad delivery and frequency capping (respecting user consent and Android system opt-out settings).</li>
+        <li><code>android.permission.ACCESS_WIFI_STATE</code> <em>(merged by Start.io SDK 5.2.6)</em> — Detect Wi-Fi vs. cellular connectivity for ad delivery.</li>
+        <li><code>android.permission.RECEIVE_BOOT_COMPLETED</code> <em>(merged by Start.io SDK 5.2.6)</em> — Used internally by Start.io SDK's scheduled background job service.</li>
+        <li><code>com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE</code> <em>(merged by Start.io SDK 5.2.6)</em> — Optional install-referrer attribution when available.</li>
+        <li><code>android.permission.ACCESS_ADSERVICES_TOPICS</code> <em>(merged by Start.io SDK 5.2.6)</em> — Android Privacy Sandbox Topics API support on Android 13+.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>4. EU / EEA &amp; UK GDPR Consent</h2>
+      <p>
+        Players located in the European Economic Area (EEA), the United Kingdom, or Switzerland are presented with an
+        in-app privacy choice between <strong>Personalized Ads</strong> and <strong>Non-Personalized Ads</strong>,
+        passed directly to Start.io via <code>StartAppSDK.setUserConsent(..., "pas", ...)</code>.
+      </p>
+      <p>
+        You may change or withdraw your consent at any time by tapping <strong>Privacy Settings</strong> on the
+        Hivebreak launcher screen, or by resetting/deleting your Advertising ID in Android
+        <em>Settings &rarr; Privacy &rarr; Ads</em>.
+      </p>
+    </section>
+
+    <section>
+      <h2>5. Multiplayer &amp; Game Data Downloads</h2>
+      <p>
+        On first launch, Hivebreak downloads official Unvanquished <code>0.56.2</code> game asset packages
+        (<code>.dpk</code>) from public Unvanquished CDN mirrors. If you join community multiplayer servers, your
+        device connects directly to those third-party game servers using your chosen in-game nickname and IP address.
+        Local HUD layout, sensitivity, and graphics presets are stored only on your device in Android
+        <code>SharedPreferences</code>.
+      </p>
+    </section>
+
+    <section>
+      <h2>6. Children's Privacy</h2>
+      <p>
+        Hivebreak is a sci-fi first-person shooter intended for general teen/adult audiences and is not directed to
+        children under the age of 13 (or the equivalent minimum age in your jurisdiction). We do not knowingly collect
+        personal information from children. If you believe a child has provided personal data, please contact us so we
+        can assist promptly.
+      </p>
+    </section>
+
+    <section>
+      <h2>7. Open-Source Attribution &amp; Contact</h2>
+      <ul>
+        <li><strong>Developer Contact:</strong> <a href="mailto:Adjouda149@gmail.com">Adjouda149@gmail.com</a></li>
+        <li><strong>Hivebreak Android Port Source:</strong> <a href="https://github.com/Xxxx-art-dot/hivebreak-android" target="_blank" rel="noopener noreferrer">https://github.com/Xxxx-art-dot/hivebreak-android</a></li>
+        <li><strong>Upstream Unvanquished Source (GPLv3):</strong> <a href="https://github.com/Unvanquished/Unvanquished" target="_blank" rel="noopener noreferrer">https://github.com/Unvanquished/Unvanquished</a></li>
+        <li><strong>Game Assets License:</strong> Creative Commons Attribution-ShareAlike 2.5 (CC BY-SA 2.5)</li>
+      </ul>
+    </section>
+
+    <footer>
+      &copy; 2026 Hivebreak &bull; Based on Unvanquished &amp; Daemon Engine (GPLv3)
+    </footer>
+  </div>
+</body>
+</html>
